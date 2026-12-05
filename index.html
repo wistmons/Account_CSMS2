@@ -1,128 +1,95 @@
-  function render(){
-    var d=D(),inc=0,exp=0;
-    d.tx.forEach(function(t){if(t.k==='in')inc+=t.a;else exp+=t.a});
-    var b=inc-exp,pct=inc>0?exp/inc*100:0;
-    var ks={};for(var m=1;m<=12;m++)ks['2569-'+(m<10?'0':'')+m]=1;Object.keys(S.months).forEach(function(k){ks[k]=1});
-    $('mon').innerHTML=Object.keys(ks).sort().map(function(k){return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+label(k)+(S.months[k]?'':' (ยังไม่มีข้อมูล)')+'</option>'}).join('');
-    $('monLbl').textContent='ประจำเดือน '+label(cur)+(cur!==def()?' (ย้อนหลัง)':'');
-    var mk=Object.keys(S.months).sort(),ix=mk.indexOf(cur);$('mPrev').disabled=ix<=0;$('mNext').disabled=ix<0||ix>=mk.length-1;$('mNow').hidden=cur===def();
-    $('balN').textContent=(b<0?'-':'')+fmt(Math.abs(b));
-    $('bal').className='total'+(b<0?' neg':'');
-    $('sIn').textContent=fmt(inc);$('sOut').textContent=fmt(exp);$('sCnt').textContent=d.tx.length;
-    $('prog').style.width=Math.min(pct,100)+'%';
-    $('next').innerHTML='ใช้ไป <strong>'+Math.round(pct)+'%</strong> ของเงินที่มี · คงเหลือ <strong>฿'+fmt(b)+'</strong>';
-    $('log').innerHTML=d.tx.length?d.tx.map(function(t,i){return '<li class="tx"><div>'+esc(t.n)+'</div><b class="'+t.k+'">'+(t.k==='in'?'+':'-')+'฿'+fmt(t.a)+'</b><button class="x adm-only" data-e="'+i+'" aria-label="แก้ไขรายการ">✎</button><button class="x adm-only" data-i="'+i+'" aria-label="ลบรายการ">×</button></li>'}).join(''):'<li class="empty">ยังไม่มีรายการ</li>';
-    var no=d.mem.filter(function(m){return !m.ok});
-    $('memSum').textContent='จ่ายแล้ว '+(d.mem.length-no.length)+'/'+d.mem.length+' คน';
-    $('late').textContent=no.length?'ยังไม่จ่าย '+no.length+' คน: '+no.map(function(m){return m.n}).join(', '):'';
-    $('mem').innerHTML=d.mem.map(function(m,i){return '<li class="mem'+(m.ok?'':' unpaid')+'"><div>'+esc(m.n)+'<small>฿'+fmt(m.a)+' · จ่ายถึง '+esc(m.to)+'</small></div><button class="badge '+(m.ok?'ok':'no')+'" data-c="'+i+'">'+(m.ok?'จ่ายแล้ว':'ยังไม่จ่าย')+'</button><button class="x adm-only" data-m="'+i+'" aria-label="ลบสมาชิก">×</button></li>'}).join('');
-  }
-
-  $('mon').onchange=function(){cur=this.value;ensure(cur);S.cur=cur;browsed=false;save();render()};
-  $('mPrev').onclick=function(){var k=Object.keys(S.months).sort(),i=k.indexOf(cur);if(i>0){cur=k[i-1];browsed=true;render()}};
-  $('mNext').onclick=function(){var k=Object.keys(S.months).sort(),i=k.indexOf(cur);if(i>=0&&i<k.length-1){cur=k[i+1];browsed=true;render()}};
-  $('mNow').onclick=function(){cur=def();browsed=false;render()};
-  $('seg').addEventListener('click',function(e){var t=e.target.getAttribute('data-t');if(!t)return;type=t;[].forEach.call($('seg').children,function(b){b.classList.toggle('on',b.getAttribute('data-t')===t)})});
-  $('add').onclick=function(){var a=Number($('amt').value);if(!(a>0)){$('amt').focus();return}
-    D().tx.push({k:type,a:a,n:$('note').value.trim()||(type==='in'?'รายรับ':'รายจ่าย'),t:Date.now()});save();$('amt').value='';$('note').value='';render();$('amt').focus()};
-  $('log').addEventListener('click',function(e){var el=e.target.closest('button');if(!el)return;var i=el.getAttribute('data-i'),ed=el.getAttribute('data-e');if(ed!==null)editTx(+ed);else if(i!==null)ask('ลบรายการนี้?',function(){D().tx.splice(+i,1);save();render()},'ลบ')});
-  $('mem').addEventListener('click',function(e){var c=e.target.getAttribute('data-c'),m=e.target.getAttribute('data-m'),d=D();
-    if(c!==null){d.mem[+c].ok=!d.mem[+c].ok;save();render()}
-    else if(m!==null){ask('ลบสมาชิกคนนี้?',function(){d.mem.splice(+m,1);save();render()},'ลบ')}});
-  $('mAdd').onclick=function(){var n=$('mName').value.trim();if(!n){$('mName').focus();return}
-    D().mem.push({n:n,a:Number($('mAmt').value)||0,to:$('mTo').value.trim()||'-',ok:false});save();$('mName').value='';$('mAmt').value='';$('mTo').value='';render()};
-  $('nextM').onclick=function(){var ks=Object.keys(S.months).sort(),p=ks[ks.length-1].split('-'),y=+p[0],m=+p[1]+1;if(m>12){m=1;y++}
-    cur=y+'-'+(m<10?'0':'')+m;ensure(cur);S.cur=cur;browsed=false;save();render()};
-  $('delM').onclick=function(){if(Object.keys(S.months).length<2){info('ต้องเหลืออย่างน้อย 1 เดือน');return}
-    ask('ลบข้อมูลเดือน '+label(cur)+' ทั้งหมด? การลบนี้ย้อนกลับไม่ได้',function(){delete S.months[cur];if(!S.months[S.cur])S.cur=Object.keys(S.months).sort().pop();cur=def();browsed=false;save();render()},'ลบเดือนนี้')};
-  $('reset').onclick=function(){ask('คืนค่าเป็นข้อมูลตั้งต้น (เดือน พ.ย. 69) และลบทุกเดือนที่เพิ่มไว้?',function(){S=seed();cur=def();browsed=false;save();render()},'คืนค่าตั้งต้น')};
-    var shotBlob=null,shotName='';
-  $('cap').onclick=async function(){
-    var b=this,was=document.body.classList.contains('adm'),old=b.textContent,lb=$('monLbl'),lt=lb.textContent;
-    b.disabled=true;b.textContent='กำลังสร้างรูป...';document.body.classList.remove('adm');lb.textContent=lt.replace(' (ย้อนหลัง)','');
-    try{
-      if(!window.html2canvas)throw 0;
-      var c=await html2canvas(document.querySelector('.wrap'),{backgroundColor:'#0a1b4d',scale:2,useCORS:true});
-      shotBlob=await new Promise(function(r){c.toBlob(r,'image/png')});
-      shotName='fund-'+cur+'-'+(location.hash.slice(1)||'summary')+'.png';
-      if(!shotBlob)throw 0;
-      if($('shotImg').src.indexOf('blob:')===0)URL.revokeObjectURL($('shotImg').src);
-      $('shotImg').src=URL.createObjectURL(shotBlob);$('shot').hidden=false;
-    }catch(e){info('สร้างรูปไม่สำเร็จ ลองใหม่ หรือแคปหน้าจอแทน')}
-    finally{lb.textContent=lt;if(was)document.body.classList.add('adm');b.disabled=false;b.textContent=old}
-  };
-  $('shotClose').onclick=function(){$('shot').hidden=true};
-  $('shotSave').onclick=async function(){
-    if(!shotBlob)return;
-    var f=null;try{f=new File([shotBlob],shotName,{type:'image/png'})}catch(e){}
-    try{if(f&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==='AbortError')return}
-    try{var dl=window.claude&&claude.use?await claude.use('downloads'):null;
-      if(dl){await dl.save({filename:shotName,data:shotBlob});return}}catch(e){if(e&&e.code==='cancelled')return}
-    var a=document.createElement('a');a.href=URL.createObjectURL(shotBlob);a.download=shotName;document.body.appendChild(a);a.click();a.remove();
-  };
-  $('copy').onclick=function(){var v='165-1-23125-2';try{navigator.clipboard.writeText(v).then(function(){$('copy').textContent='คัดลอกแล้ว'})}catch(e){$('copy').textContent='เลขบัญชี '+v}};
-  function downloadFile(name,content,type){
-    var blob=new Blob([content],{type:type}),url=URL.createObjectURL(blob),a=document.createElement('a');
-    a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
-    setTimeout(function(){URL.revokeObjectURL(url)},1000);
-  }
-  function stamp(){return new Date().toISOString().slice(0,10)}
-  function validBackup(raw){
-    var data=raw&&raw.data&&typeof raw.data==='object'?raw.data:raw;
-    if(!data||!data.months||typeof data.months!=='object'||Array.isArray(data.months))return null;
-    var keys=Object.keys(data.months);if(!keys.length)return null;
-    for(var i=0;i<keys.length;i++){
-      var key=keys[i],month=data.months[key];
-      if(!/^\d{4}-\d{2}$/.test(key)||!month||!Array.isArray(month.tx)||!Array.isArray(month.mem))return null;
-      if(month.tx.some(function(t){return !t||(t.k!=='in'&&t.k!=='out')||!Number.isFinite(Number(t.a))||Number(t.a)<0||typeof t.n!=='string'}))return null;
-      if(month.mem.some(function(m){return !m||typeof m.n!=='string'||!Number.isFinite(Number(m.a))||Number(m.a)<0||typeof m.to!=='string'||typeof m.ok!=='boolean'}))return null;
-    }
-    return data;
-  }
-  $('importJson').onclick=function(){if(!CAN){info('ไม่มีสิทธิ์นำเข้าข้อมูล');return}$('importFile').click()};
-  $('importFile').onchange=function(){
-    var file=this.files&&this.files[0];if(!file)return;
-    var input=this;var reader=new FileReader();
-    reader.onload=function(){
-      var data;try{data=validBackup(JSON.parse(String(reader.result)))}catch(e){data=null}
-      input.value='';if(!data){info('ไฟล์ JSON ไม่ถูกต้องหรือไม่มีข้อมูลสำรองที่รองรับ');return}
-      ask('นำเข้าข้อมูลนี้และแทนที่ข้อมูลปัจจุบันทั้งหมดหรือไม่? แนะนำให้ส่งออกข้อมูลปัจจุบันเก็บไว้ก่อน',function(){
-        S=data;cur=def();browsed=false;save();render();$('sync').textContent=DB?'กำลังบันทึกข้อมูลที่นำเข้า...':'โหมดเครื่องนี้ · นำเข้าข้อมูลแล้ว';
-      },'นำเข้าและแทนที่');
-    };
-    reader.onerror=function(){input.value='';info('อ่านไฟล์ไม่สำเร็จ ลองเลือกไฟล์อีกครั้ง')};
-    reader.readAsText(file);
-  };
-  $('exportJson').onclick=function(){
-    if(!CAN){info('ไม่มีสิทธิ์ส่งออกข้อมูล');return}
-    var backup={app:'Account_CSMS2',schemaVersion:1,exportedAt:new Date().toISOString(),data:S};
-    downloadFile('fund-backup-'+stamp()+'.json',JSON.stringify(backup,null,2),'application/json;charset=utf-8');
-  };
-  $('exportCsv').onclick=function(){
-    if(!CAN){info('ไม่มีสิทธิ์ส่งออกข้อมูล');return}
-    function cell(v){var s=String(v==null?'':v),c=s.charAt(0);if(c==='='||c==='+'||c==='-'||c==='@'||c==='\t'||c==='\r')s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
-    var rows=[['เดือน','ประเภท','จำนวนเงิน (บาท)','รายละเอียด','วันเวลาบันทึก']];
-    Object.keys(S.months||{}).sort().forEach(function(k){
-      var d=S.months[k];(d.tx||[]).forEach(function(t){rows.push([label(k),t.k==='in'?'รายรับ':'รายจ่าย',Number(t.a)||0,t.n||'',t.t?new Date(t.t).toISOString():''])});
-    });
-        var csv=String.fromCharCode(65279)+rows.map(function(r){return r.map(cell).join(',')}).join(String.fromCharCode(13,10));downloadFile('fund-transactions-'+stamp()+'.csv',csv,'text/csv;charset=utf-8');
-  };
-  function adm(on){on=on&&CAN;document.body.classList.toggle('adm',on);$('lock').textContent=on?'ออกจากโหมดแอดมิน':'โหมดแอดมิน'}
-  $('lock').onclick=function(){adm(!document.body.classList.contains('adm'))};
-  function route(){var p=location.hash.slice(1);if(['summary','members','account'].indexOf(p)<0)p='summary';
-    [].forEach.call(document.querySelectorAll('.pg'),function(e){e.classList.toggle('on',e.id==='p-'+p)});
-    [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.classList.toggle('on',a.getAttribute('data-p')===p)});
-    ['summary','members','account'].forEach(function(x){document.body.classList.toggle('p-'+x,x===p)});window.scrollTo(0,0)}
-  window.addEventListener('hashchange',route);
-
-  route();render();
-  $('sync').textContent='กำลังโหลด...';
-  (async function(){
-    try{
-      if(!window.claude||!claude.use)throw 0;
-      var db=await claude.use('db'),user=await claude.use('user');
-      if(!db)throw 0;
-      DB=db;CAN=user?await user.canEdit():false;
-      if(CAN){$('lock').style.display=''}
-      db.doc('fund/state').onSnapshot(function(s){
-        if(s.exists){var d=s.data();if(d&&d.months){S=d;render()}}
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>กองกลาง หรน2-ส. – สรุปรายรับ-รายจ่าย</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;700;800&display=swap">
+<style>
+:root{--bg1:#0a1b4d;--bg2:#050b24;--ink:#fff;--mute:#9fb3e8;--in:#2fe38b;--out:#ff9a1f;--cyan:#27b6ff;--empty:#12265f;--panel:#0d1f55;--line:#16306f;--warn:#ff5d5d;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0;min-height:100%}
+body{font-family:'Kanit',system-ui,sans-serif;color:var(--ink);background:radial-gradient(120% 90% at 20% 0%,var(--bg1),var(--bg2));min-height:100vh}
+.wrap{max-width:1000px;margin:0 auto;padding:20px clamp(16px,4vw,40px) 40px}
+.top{border-bottom:2px dashed var(--cyan);padding-bottom:12px}
+.top b{font-size:clamp(17px,2.6vw,26px);font-weight:800}
+.top small{display:block;color:var(--mute);font-size:13px}
+.lbl{color:var(--mute);font-size:clamp(13px,1.6vw,17px);margin-top:20px}
+.total{font-size:clamp(60px,14vw,150px);font-weight:800;line-height:1;letter-spacing:-.02em;margin:4px 0 10px}
+.total i{font-style:normal;font-size:.4em;margin-right:.1em;color:var(--out)}
+.total.neg{color:var(--warn)}
+.stats{display:flex;gap:clamp(20px,5vw,50px);flex-wrap:wrap;align-items:baseline}
+.stat b{font-size:clamp(26px,5vw,48px);font-weight:800;margin-right:8px}
+.stat span{color:var(--mute);font-size:clamp(13px,1.6vw,18px)}
+.in{color:var(--in)}.out{color:var(--out)}
+.bar{height:16px;border-radius:99px;background:var(--empty);margin:20px 0 8px;overflow:hidden}
+.bar div{height:100%;background:linear-gradient(90deg,#2c5bd6,var(--cyan));border-radius:99px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.next{font-size:clamp(14px,1.8vw,20px)}
+.next strong{color:#ffb54d}
+h2{font-size:18px;margin:32px 0 12px}
+.panel{background:var(--panel);border:1px solid #1c3a86;border-radius:14px;padding:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.row label{flex:1 1 140px;display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:#081444;border:1px solid #28489a;border-radius:8px;padding:10px 12px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+button{font:inherit;font-weight:500;border:0;border-radius:8px;padding:11px 16px;cursor:pointer;color:#06210f;background:var(--in)}
+button.alt{background:#1c3a86;color:var(--ink)}
+.seg{display:flex;gap:8px;margin-bottom:12px}
+.seg button{flex:1;background:#1c3a86;color:var(--ink)}
+.seg button.on[data-t=in]{background:var(--in);color:#06210f}
+.seg button.on[data-t=out]{background:var(--out);color:#1a0f00}
+ul{list-style:none;margin:0;padding:0}
+li.tx,li.mem{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+li.mem{grid-template-columns:auto 1fr auto}
+li.tx small,li.mem small{display:block;color:var(--mute);font-size:12px}
+li .x{background:none;color:var(--mute);padding:4px 8px;font-size:18px}
+li.mem input[type=checkbox]{width:22px;height:22px;accent-color:var(--in)}
+.empty{color:var(--mute);padding:12px 0}
+.pay{display:flex;gap:20px;flex-wrap:wrap;align-items:center}
+.pay img{width:min(240px,100%);border-radius:10px;background:#fff}
+.pay .acc{flex:1 1 220px}
+.pay .no{font-size:clamp(24px,5vw,34px);font-weight:800;color:#ffb54d;margin:4px 0}
+.hint{font-size:12px;color:var(--mute);margin-top:14px}
+select.mon{width:auto;margin-top:8px;font-weight:700;font-size:clamp(15px,2.4vw,20px);padding:8px 12px}
+.adm-only{display:none}
+body.adm .adm-only{display:revert}
+body.adm li.tx{grid-template-columns:1fr auto auto auto}
+li.tx{grid-template-columns:1fr auto}
+.badge{font-size:13px;padding:4px 12px;border-radius:99px;border:1px solid;background:none;font-weight:500}
+.badge.ok{color:var(--in);border-color:#1d7a50}
+.badge.no{color:#ff8a8a;border-color:#a33;background:#3a1020}
+body:not(.adm) .badge{pointer-events:none}
+li.mem.unpaid{background:linear-gradient(90deg,#3a102033,transparent)}
+.lock{background:none;color:var(--mute);font-size:12px;padding:6px 0;text-decoration:underline;margin-top:24px}
+.late{color:#ff8a8a;font-size:14px;margin:0 0 10px}
+.nav{display:flex;gap:8px;margin:14px 0 0}
+.nav a{flex:1;text-align:center;padding:10px 6px;border-radius:10px;background:var(--panel);color:var(--mute);text-decoration:none;border:1px solid #1c3a86;font-weight:500;font-size:15px}
+.nav a.on{background:var(--cyan);color:#06210f;border-color:var(--cyan)}
+.nav a:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.pg{display:none}.pg.on{display:block}
+body.p-account .monnav{display:none}
+.monlbl{margin-top:8px;font-weight:700;font-size:clamp(15px,2.4vw,20px);color:var(--cyan)}
+.em{margin-left:.08em}
+.shot{position:fixed;inset:0;z-index:50;background:rgba(3,8,30,.94);display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));overflow:auto}
+.shot[hidden]{display:none}
+.shot img{max-width:100%;max-height:68vh;object-fit:contain;border-radius:10px;background:#0a1b4d}
+.shot p{margin:0;color:var(--mute);font-size:13px;text-align:center;max-width:420px}
+.shot .btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.monnav{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.monnav button{background:var(--panel);color:var(--cyan);border:1px solid #1c3a86;padding:6px 14px;border-radius:8px}
+.monnav button:disabled{opacity:.3;cursor:default}
+.monnav .now{background:var(--cyan);color:#06210f;font-size:13px}
+.monnav .now[hidden]{display:none}
+.monnav .monlbl{margin-top:0}
+.dlg{position:fixed;inset:0;z-index:60;background:rgba(3,8,30,.82);display:flex;align-items:center;justify-content:center;padding:16px}
+.dlg[hidden]{display:none}
+.dlg .box{background:var(--panel);border:1px solid #28489a;border-radius:14px;padding:20px;max-width:420px;width:100%}
+.dlg h3{margin:0 0 12px;font-size:18px}
+.dlg p{margin:0 0 6px}
+.dlg .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><b>สรุปรายรับ - รายจ่าย กองกลาง หรน2-ส.</b><div class="monnav"><button id="mPrev" aria-label="เดือนก่อนหน้า" data-html2canvas-ignore>◀</button><span class="monlbl" id="monLbl"></span><button id="mNext" aria-label="เดือนถัดไป" data-html2canvas-ignore>▶</button><button id="mNow" class="now" data-html2canvas-ignore hidden>กลับเดือนปัจจุบัน</button></div><small id="sync"></small></div>
