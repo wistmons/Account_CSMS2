@@ -213,6 +213,14 @@ body.p-account .monnav{display:none}
       return false;
     }
     S.months[k]={tx:prev?[{k:'in',a:bal(prev),n:'ยกยอดมาจากเดือน '+TH[+pk.split('-')[1]-1],t:Date.now()}]:[],mem:prev?prev.mem.map(function(x){return{n:x.n,a:x.a,to:x.to,ok:false}}):[]};return true}
+  function initialMonth(k){
+    if(k==='2569-11'){
+      var defaults=seed().months[k];
+      return{tx:defaults.tx,mem:defaults.mem};
+    }
+    var ks=Object.keys(S.months).filter(function(x){return x<k}).sort(),pk=ks[ks.length-1],prev=pk?S.months[pk]:null;
+    return{tx:prev?[{k:'in',a:bal(prev),n:'ยกยอดมาจากเดือน '+TH[+pk.split('-')[1]-1],t:Date.now()}]:[],mem:prev?(prev.mem||[]).map(function(x){return{n:x.n,a:x.a,to:x.to,ok:false}}):[]};
+  }
   function bal(d){return d.tx.reduce(function(a,t){return a+(t.k==='in'?t.a:-t.a)},0)}
 
   function render(){
@@ -296,9 +304,14 @@ body.p-account .monnav{display:none}
     D().mem.push({n:n,a:Number($('mAmt').value)||0,to:$('mTo').value.trim()||'-',ok:false});save();$('mName').value='';$('mAmt').value='';$('mTo').value='';render()};
   $('nextM').onclick=function(){var ks=Object.keys(S.months).sort(),p=ks[ks.length-1].split('-'),y=+p[0],m=+p[1]+1;if(m>12){m=1;y++}
     cur=y+'-'+(m<10?'0':'')+m;ensure(cur);S.cur=cur;browsed=false;save();render()};
-  $('delM').onclick=function(){if(Object.keys(S.months).length<2){info('ต้องเหลืออย่างน้อย 1 เดือน');return}
-    ask('ลบข้อมูลเดือน '+label(cur)+' ทั้งหมด? การลบนี้ย้อนกลับไม่ได้',function(){delete S.months[cur];if(!S.months[S.cur])S.cur=Object.keys(S.months).sort().pop();cur=def();browsed=false;save();render()},'ลบเดือนนี้')};
-  $('reset').onclick=function(){ask('คืนค่าเป็นข้อมูลตั้งต้น (เดือน พ.ย. 69) และลบทุกเดือนที่เพิ่มไว้?',function(){S=seed();cur=def();browsed=false;save();render()},'คืนค่าตั้งต้น')};
+  $('delM').onclick=function(){
+    ask('ล้างรายการและสมาชิกของเดือน '+label(cur)+' ใช่หรือไม่? เดือนนี้จะยังอยู่ในรายการเลือกเดือน',function(){
+      S.months[cur]={tx:[],mem:[]};S.cur=cur;browsed=false;save();render()
+    },'ล้างข้อมูลเดือนนี้')};
+  $('reset').onclick=function(){
+    ask('คืนค่าตั้งต้นเฉพาะเดือน '+label(cur)+' ใช่หรือไม่? ข้อมูลเดือนอื่นจะไม่เปลี่ยนแปลง',function(){
+      S.months[cur]=initialMonth(cur);S.cur=cur;browsed=false;save();render()
+    },'คืนค่าเดือนนี้')};
     var shotBlob=null,shotName='';
   $('cap').onclick=async function(){
     var b=this,was=document.body.classList.contains('adm'),old=b.textContent,lb=$('monLbl'),lt=lb.textContent;
