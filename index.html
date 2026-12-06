@@ -124,7 +124,6 @@ body.p-account .monnav{display:none}
   <div class="panel adm-only">
     <div class="row"><label>เปลี่ยนเดือนที่แสดง (ทุกคนจะเห็นเดือนนี้)<select id="mon"></select></label></div>
     <div class="row"><button id="nextM" class="alt">เปิดเดือนถัดไป (ยกยอดและสมาชิก)</button><button id="delM" class="alt">ลบเดือนนี้</button><button id="reset" class="alt">คืนค่าตั้งต้น</button></div>
-    <div class="row"><button id="importJson" class="alt">นำเข้าข้อมูลสำรอง (JSON)</button><button id="exportJson" class="alt">ส่งออกข้อมูลทั้งหมด (JSON)</button><button id="exportCsv" class="alt">ส่งออกรายการเป็น CSV</button><input id="importFile" type="file" accept=".json,application/json" hidden></div>
     <p class="hint">ข้อมูลแต่ละเดือนเก็บแยกกัน และใช้ร่วมกันทุกคนที่เปิดหน้านี้ (ต้องล็อกอิน claude.ai) แก้ไขได้เฉพาะเจ้าของหรือบรรณาธิการของหน้า ตรวจสอบเลขบัญชีกับ QR ให้ตรงกันก่อนแชร์ลิงก์ทุกครั้ง</p>
   </div>
   </section>
@@ -253,52 +252,6 @@ body.p-account .monnav{display:none}
     var a=document.createElement('a');a.href=URL.createObjectURL(shotBlob);a.download=shotName;document.body.appendChild(a);a.click();a.remove();
   };
   $('copy').onclick=function(){var v='165-1-23125-2';try{navigator.clipboard.writeText(v).then(function(){$('copy').textContent='คัดลอกแล้ว'})}catch(e){$('copy').textContent='เลขบัญชี '+v}};
-  function downloadFile(name,content,type){
-    var blob=new Blob([content],{type:type}),url=URL.createObjectURL(blob),a=document.createElement('a');
-    a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
-    setTimeout(function(){URL.revokeObjectURL(url)},1000);
-  }
-  function stamp(){return new Date().toISOString().slice(0,10)}
-  function validBackup(raw){
-    var data=raw&&raw.data&&typeof raw.data==='object'?raw.data:raw;
-    if(!data||!data.months||typeof data.months!=='object'||Array.isArray(data.months))return null;
-    var keys=Object.keys(data.months);if(!keys.length)return null;
-    for(var i=0;i<keys.length;i++){
-      var key=keys[i],month=data.months[key];
-      if(!/^\d{4}-\d{2}$/.test(key)||!month||!Array.isArray(month.tx)||!Array.isArray(month.mem))return null;
-      if(month.tx.some(function(t){return !t||(t.k!=='in'&&t.k!=='out')||!Number.isFinite(Number(t.a))||Number(t.a)<0||typeof t.n!=='string'}))return null;
-      if(month.mem.some(function(m){return !m||typeof m.n!=='string'||!Number.isFinite(Number(m.a))||Number(m.a)<0||typeof m.to!=='string'||typeof m.ok!=='boolean'}))return null;
-    }
-    return data;
-  }
-  $('importJson').onclick=function(){if(!CAN){info('ไม่มีสิทธิ์นำเข้าข้อมูล');return}$('importFile').click()};
-  $('importFile').onchange=function(){
-    var file=this.files&&this.files[0];if(!file)return;
-    var input=this;var reader=new FileReader();
-    reader.onload=function(){
-      var data;try{data=validBackup(JSON.parse(String(reader.result)))}catch(e){data=null}
-      input.value='';if(!data){info('ไฟล์ JSON ไม่ถูกต้องหรือไม่มีข้อมูลสำรองที่รองรับ');return}
-      ask('นำเข้าข้อมูลนี้และแทนที่ข้อมูลปัจจุบันทั้งหมดหรือไม่? แนะนำให้ส่งออกข้อมูลปัจจุบันเก็บไว้ก่อน',function(){
-        S=data;cur=def();browsed=false;save();render();$('sync').textContent=DB?'กำลังบันทึกข้อมูลที่นำเข้า...':'โหมดเครื่องนี้ · นำเข้าข้อมูลแล้ว';
-      },'นำเข้าและแทนที่');
-    };
-    reader.onerror=function(){input.value='';info('อ่านไฟล์ไม่สำเร็จ ลองเลือกไฟล์อีกครั้ง')};
-    reader.readAsText(file);
-  };
-  $('exportJson').onclick=function(){
-    if(!CAN){info('ไม่มีสิทธิ์ส่งออกข้อมูล');return}
-    var backup={app:'Account_CSMS2',schemaVersion:1,exportedAt:new Date().toISOString(),data:S};
-    downloadFile('fund-backup-'+stamp()+'.json',JSON.stringify(backup,null,2),'application/json;charset=utf-8');
-  };
-  $('exportCsv').onclick=function(){
-    if(!CAN){info('ไม่มีสิทธิ์ส่งออกข้อมูล');return}
-    function cell(v){var s=String(v==null?'':v),c=s.charAt(0);if(c==='='||c==='+'||c==='-'||c==='@'||c==='\t'||c==='\r')s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
-    var rows=[['เดือน','ประเภท','จำนวนเงิน (บาท)','รายละเอียด','วันเวลาบันทึก']];
-    Object.keys(S.months||{}).sort().forEach(function(k){
-      var d=S.months[k];(d.tx||[]).forEach(function(t){rows.push([label(k),t.k==='in'?'รายรับ':'รายจ่าย',Number(t.a)||0,t.n||'',t.t?new Date(t.t).toISOString():''])});
-    });
-        var csv=String.fromCharCode(65279)+rows.map(function(r){return r.map(cell).join(',')}).join(String.fromCharCode(13,10));downloadFile('fund-transactions-'+stamp()+'.csv',csv,'text/csv;charset=utf-8');
-  };
   function adm(on){on=on&&CAN;document.body.classList.toggle('adm',on);$('lock').textContent=on?'ออกจากโหมดแอดมิน':'โหมดแอดมิน'}
   $('lock').onclick=function(){adm(!document.body.classList.contains('adm'))};
   function route(){var p=location.hash.slice(1);if(['summary','members','account'].indexOf(p)<0)p='summary';
