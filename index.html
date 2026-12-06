@@ -40,7 +40,7 @@ button.alt{background:#1c3a86;color:var(--ink)}
 .seg button.on[data-t=out]{background:var(--out);color:#1a0f00}
 ul{list-style:none;margin:0;padding:0}
 li.tx,li.mem{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-li.mem{grid-template-columns:auto 1fr auto}
+li.mem{grid-template-columns:auto 1fr auto auto}
 li.tx small,li.mem small{display:block;color:var(--mute);font-size:12px}
 li .x{background:none;color:var(--mute);padding:4px 8px;font-size:18px}
 li.mem input[type=checkbox]{width:22px;height:22px;accent-color:var(--in)}
@@ -87,6 +87,10 @@ body.p-account .monnav{display:none}
 .dlg h3{margin:0 0 12px;font-size:18px}
 .dlg p{margin:0 0 6px}
 .dlg .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.gallery-card{border:1px solid var(--line);border-radius:10px;padding:8px;background:#081444}
+.gallery-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#050b24;border-radius:6px}
+.gallery-card small{display:block;color:var(--mute);overflow-wrap:anywhere;margin-top:6px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -124,6 +128,7 @@ body.p-account .monnav{display:none}
   <div class="panel adm-only">
     <div class="row"><label>เปลี่ยนเดือนที่แสดง (ทุกคนจะเห็นเดือนนี้)<select id="mon"></select></label></div>
     <div class="row"><button id="nextM" class="alt">เปิดเดือนถัดไป (ยกยอดและสมาชิก)</button><button id="delM" class="alt">ลบเดือนนี้</button><button id="reset" class="alt">คืนค่าตั้งต้น</button></div>
+    <div class="row"><button id="importJson" class="alt">นำเข้าข้อมูลสำรอง (JSON)</button><button id="exportJson" class="alt">ส่งออกข้อมูลทั้งหมด (JSON)</button><button id="exportCsv" class="alt">ส่งออกรายการเป็น CSV</button><input id="importFile" type="file" accept=".json,application/json" hidden></div>
     <p class="hint">ข้อมูลแต่ละเดือนเก็บแยกกัน และใช้ร่วมกันทุกคนที่เปิดหน้านี้ (ต้องล็อกอิน claude.ai) แก้ไขได้เฉพาะเจ้าของหรือบรรณาธิการของหน้า ตรวจสอบเลขบัญชีกับ QR ให้ตรงกันก่อนแชร์ลิงก์ทุกครั้ง</p>
   </div>
   </section>
@@ -154,6 +159,12 @@ body.p-account .monnav{display:none}
   </div>
 
   </section>
+  <h2 class="adm-only" data-html2canvas-ignore>ภาพสรุปที่บันทึกจาก Cap</h2>
+  <div class="panel adm-only" data-html2canvas-ignore>
+    <div class="row adm-only"><button id="galleryAdd" class="alt">เพิ่มภาพ Cap</button><input id="galleryFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div>
+    <p class="hint">กดบันทึกภาพจากปุ่ม Cap ก่อน แล้วเลือกไฟล์ภาพที่ดาวน์โหลดมา ภาพที่เพิ่มจะแสดงที่นี่และรวมอยู่ในไฟล์สำรอง JSON</p>
+    <div id="gallery" class="gallery"></div>
+  </div>
   <button class="lock" id="lock" data-html2canvas-ignore style="display:none">โหมดแอดมิน</button>
 </div>
 <div class="shot" id="shot" hidden><img id="shotImg" alt="ภาพหน้าจอสรุปกองกลาง หรน2-ส."><div class="btns"><button id="shotSave">บันทึกลงอัลบั้ม</button><button id="shotClose" class="alt">ปิด</button></div><p>กด "บันทึกลงอัลบั้ม" แล้วเลือก "บันทึกรูปภาพ" ถ้าเมนูไม่ขึ้น ให้กดค้างที่รูปแล้วเลือกบันทึกรูปภาพ</p></div>
@@ -163,7 +174,7 @@ body.p-account .monnav{display:none}
 (function(){
   var KEY='fund-v2',type='out',TH=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
   function seedMem(){return [['นายกฤติพงษ์ฯ',450,'ธ.ค.69'],['นายจิรัฏฐ์ฯ',250,'ธ.ค.69'],['นายประยูรฯ',400,'ธ.ค.69'],['นายยงยศฯ',400,'ธ.ค.69'],['นายวิศรุตฯ',300,'ธ.ค.69'],['นายอติคุณฯ',400,'ธ.ค.69'],['นายพงศ์นริศร์ฯ',350,'ธ.ค.69'],['นายจักรพันธุ์ฯ',150,'ธ.ค.69'],['นายรชตฯ',150,'ธ.ค.69'],['นายวรรฒสพล',100,'พ.ย.69']].map(function(m){return{n:m[0],a:m[1],to:m[2],ok:true}})}
-  function seed(){var t=Date.now();return{months:{'2569-11':{tx:[{k:'in',a:3997,n:'ยกยอดมาจากเดือน ต.ค. 69',t:t},{k:'out',a:120,n:'ค่าเครื่องดื่มงานรื้ออุปกรณ์',t:t},{k:'out',a:565,n:'ค่าน้ำ กาแฟ Amazon',t:t}],mem:seedMem()}}}}
+  function seed(){var t=Date.now();return{months:{'2569-11':{tx:[{k:'in',a:3997,n:'ยกยอดมาจากเดือน ต.ค. 69',t:t},{k:'out',a:120,n:'ค่าเครื่องดื่มงานรื้ออุปกรณ์',t:t},{k:'out',a:565,n:'ค่าน้ำ กาแฟ Amazon',t:t}],mem:seedMem()}},photos:[]}}
   var S=seed(),cur='2569-11',DB=null,CAN=false,browsed=false;
   function def(){return S.cur&&S.months[S.cur]?S.cur:Object.keys(S.months).sort().pop()}
   var $=function(i){return document.getElementById(i)};
@@ -185,11 +196,16 @@ body.p-account .monnav{display:none}
     dlg('แก้ไขรายการ','<div class="row"><label>ประเภท<select id="eK"><option value="in"'+(t.k==='in'?' selected':'')+'>รายรับ</option><option value="out"'+(t.k==='out'?' selected':'')+'>รายจ่าย</option></select></label></div><div class="row"><label>รายละเอียด<input id="eN" value="'+esc(t.n)+'"></label><label>จำนวนเงิน (บาท)<input id="eA" type="number" inputmode="decimal" min="0" value="'+t.a+'"></label></div>','บันทึก',function(){
       var a=Number($('eA').value);if(!(a>0)){$('eA').focus();return false}
       t.k=$('eK').value;t.a=a;t.n=$('eN').value.trim()||(t.k==='in'?'รายรับ':'รายจ่าย');save();render()})}
+  function editMem(i){var m=D().mem[i];if(!m)return;
+    dlg('แก้ไขข้อมูลสมาชิก','<div class="row"><label>ชื่อ<input id="emN" value="'+esc(m.n)+'"></label><label>ยอดที่จ่าย (บาท)<input id="emA" type="number" inputmode="decimal" min="0" value="'+Number(m.a||0)+'"></label></div><div class="row"><label>จ่ายถึง<input id="emTo" value="'+esc(m.to||'-')+'"></label><label>สถานะ<select id="emOk"><option value="true"'+(m.ok?' selected':'')+'>จ่ายแล้ว</option><option value="false"'+(!m.ok?' selected':'')+'>ยังไม่จ่าย</option></select></label></div>','บันทึก',function(){
+      var n=$('emN').value.trim(),a=Number($('emA').value);if(!n){$('emN').focus();return false}if(!Number.isFinite(a)||a<0){$('emA').focus();return false}
+      m.n=n;m.a=a;m.to=$('emTo').value.trim()||'-';m.ok=$('emOk').value==='true';save();render()})}
   function ensure(k){if(S.months[k])return;var ks=Object.keys(S.months).filter(function(x){return x<k}).sort(),pk=ks[ks.length-1],prev=pk?S.months[pk]:null;
     S.months[k]={tx:prev?[{k:'in',a:bal(prev),n:'ยกยอดมาจากเดือน '+TH[+pk.split('-')[1]-1],t:Date.now()}]:[],mem:prev?prev.mem.map(function(x){return{n:x.n,a:x.a,to:x.to,ok:false}}):[]}}
   function bal(d){return d.tx.reduce(function(a,t){return a+(t.k==='in'?t.a:-t.a)},0)}
 
   function render(){
+    if(!Array.isArray(S.photos))S.photos=[];
     var d=D(),inc=0,exp=0;
     d.tx.forEach(function(t){if(t.k==='in')inc+=t.a;else exp+=t.a});
     var b=inc-exp,pct=inc>0?exp/inc*100:0;
@@ -206,7 +222,8 @@ body.p-account .monnav{display:none}
     var no=d.mem.filter(function(m){return !m.ok});
     $('memSum').textContent='จ่ายแล้ว '+(d.mem.length-no.length)+'/'+d.mem.length+' คน';
     $('late').textContent=no.length?'ยังไม่จ่าย '+no.length+' คน: '+no.map(function(m){return m.n}).join(', '):'';
-    $('mem').innerHTML=d.mem.map(function(m,i){return '<li class="mem'+(m.ok?'':' unpaid')+'"><div>'+esc(m.n)+'<small>฿'+fmt(m.a)+' · จ่ายถึง '+esc(m.to)+'</small></div><button class="badge '+(m.ok?'ok':'no')+'" data-c="'+i+'">'+(m.ok?'จ่ายแล้ว':'ยังไม่จ่าย')+'</button><button class="x adm-only" data-m="'+i+'" aria-label="ลบสมาชิก">×</button></li>'}).join('');
+    $('mem').innerHTML=d.mem.map(function(m,i){return '<li class="mem'+(m.ok?'':' unpaid')+'"><div>'+esc(m.n)+'<small>฿'+fmt(m.a)+' · จ่ายถึง '+esc(m.to)+'</small></div><button class="badge '+(m.ok?'ok':'no')+'" data-c="'+i+'">'+(m.ok?'จ่ายแล้ว':'ยังไม่จ่าย')+'</button><button class="x adm-only" data-me="'+i+'" aria-label="แก้ไขสมาชิก">✎</button><button class="x adm-only" data-m="'+i+'" aria-label="ลบสมาชิก">×</button></li>'}).join('');
+    $('gallery').innerHTML=S.photos.length?S.photos.map(function(p,i){return '<div class="gallery-card"><img src="'+esc(p.image)+'" alt="ภาพสรุป '+(i+1)+'"><small>'+esc(p.name||'ภาพจาก Cap')+'</small>'+(p.createdAt?'<small>'+new Date(p.createdAt).toLocaleString('th-TH')+'</small>':'')+'<button class="x adm-only" data-photo-del="'+i+'" aria-label="ลบภาพ">ลบภาพ</button></div>'}).join(''):'<div class="empty">ยังไม่มีภาพสรุป</div>';
   }
 
   $('mon').onchange=function(){cur=this.value;ensure(cur);S.cur=cur;browsed=false;save();render()};
@@ -216,9 +233,22 @@ body.p-account .monnav{display:none}
   $('seg').addEventListener('click',function(e){var t=e.target.getAttribute('data-t');if(!t)return;type=t;[].forEach.call($('seg').children,function(b){b.classList.toggle('on',b.getAttribute('data-t')===t)})});
   $('add').onclick=function(){var a=Number($('amt').value);if(!(a>0)){$('amt').focus();return}
     D().tx.push({k:type,a:a,n:$('note').value.trim()||(type==='in'?'รายรับ':'รายจ่าย'),t:Date.now()});save();$('amt').value='';$('note').value='';render();$('amt').focus()};
+  function readPhoto(file,done){
+    if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>10*1024*1024){info('เลือกรูป JPG, PNG หรือ WebP ขนาดไม่เกิน 10 MB');return}
+    var reader=new FileReader();reader.onerror=function(){info('อ่านรูปไม่สำเร็จ')};reader.onload=function(){
+      var img=new Image();img.onerror=function(){info('ไฟล์รูปนี้เปิดไม่ได้')};img.onload=function(){
+        var scale=Math.min(1,1200/Math.max(img.width,img.height)),w=Math.max(1,Math.round(img.width*scale)),h=Math.max(1,Math.round(img.height*scale)),canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+        var ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);done(canvas.toDataURL('image/jpeg',.66));
+      };img.src=String(reader.result);
+    };reader.readAsDataURL(file);
+  }
+  $('galleryAdd').onclick=function(){if(CAN)$('galleryFile').click()};
+  $('galleryFile').onchange=function(){var f=this.files&&this.files[0],input=this;input.value='';if(!f)return;readPhoto(f,function(data){var total=S.photos.reduce(function(n,p){return n+(p.image?p.image.length:0)},0);if(total+data.length>900000){info('ขนาดภาพรวมเกิน 0.9 MB กรุณาลบภาพเก่าหรือลดจำนวนภาพก่อน');return}S.photos.push({name:f.name,image:data,createdAt:Date.now()});save();render()})};
+  $('gallery').addEventListener('click',function(e){var b=e.target.closest('[data-photo-del]');if(!b)return;var i=Number(b.getAttribute('data-photo-del'));ask('ลบภาพนี้ออกจากรายการภาพสรุป?',function(){S.photos.splice(i,1);save();render()},'ลบภาพ')});
   $('log').addEventListener('click',function(e){var el=e.target.closest('button');if(!el)return;var i=el.getAttribute('data-i'),ed=el.getAttribute('data-e');if(ed!==null)editTx(+ed);else if(i!==null)ask('ลบรายการนี้?',function(){D().tx.splice(+i,1);save();render()},'ลบ')});
-  $('mem').addEventListener('click',function(e){var c=e.target.getAttribute('data-c'),m=e.target.getAttribute('data-m'),d=D();
+  $('mem').addEventListener('click',function(e){var c=e.target.getAttribute('data-c'),m=e.target.getAttribute('data-m'),me=e.target.getAttribute('data-me'),d=D();
     if(c!==null){d.mem[+c].ok=!d.mem[+c].ok;save();render()}
+    else if(me!==null){editMem(+me)}
     else if(m!==null){ask('ลบสมาชิกคนนี้?',function(){d.mem.splice(+m,1);save();render()},'ลบ')}});
   $('mAdd').onclick=function(){var n=$('mName').value.trim();if(!n){$('mName').focus();return}
     D().mem.push({n:n,a:Number($('mAmt').value)||0,to:$('mTo').value.trim()||'-',ok:false});save();$('mName').value='';$('mAmt').value='';$('mTo').value='';render()};
@@ -252,6 +282,54 @@ body.p-account .monnav{display:none}
     var a=document.createElement('a');a.href=URL.createObjectURL(shotBlob);a.download=shotName;document.body.appendChild(a);a.click();a.remove();
   };
   $('copy').onclick=function(){var v='165-1-23125-2';try{navigator.clipboard.writeText(v).then(function(){$('copy').textContent='คัดลอกแล้ว'})}catch(e){$('copy').textContent='เลขบัญชี '+v}};
+  function downloadFile(name,content,type){
+    var blob=new Blob([content],{type:type}),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(url)},1000);
+  }
+  function stamp(){return new Date().toISOString().slice(0,10)}
+  function validBackup(raw){
+    var data=raw&&raw.data&&typeof raw.data==='object'?raw.data:raw;
+    if(!data||!data.months||typeof data.months!=='object'||Array.isArray(data.months))return null;
+    var keys=Object.keys(data.months);if(!keys.length)return null;
+    if(data.photos!==undefined&&(!Array.isArray(data.photos)||data.photos.some(function(p){return !p||typeof p.image!=='string'||!/^data:image\/jpeg;base64,/.test(p.image)||p.image.length>900000})||data.photos.reduce(function(n,p){return n+(p.image?p.image.length:0)},0)>900000))return null;
+    if(!Array.isArray(data.photos))data.photos=[];
+    for(var i=0;i<keys.length;i++){
+      var key=keys[i],month=data.months[key];
+      if(!/^\d{4}-\d{2}$/.test(key)||!month||!Array.isArray(month.tx)||!Array.isArray(month.mem))return null;
+      if(month.tx.some(function(t){return !t||(t.k!=='in'&&t.k!=='out')||!Number.isFinite(Number(t.a))||Number(t.a)<0||typeof t.n!=='string'||(t.img!==undefined&&(typeof t.img!=='string'||!/^data:image\/jpeg;base64,/.test(t.img)||t.img.length>2500000))}))return null;
+      if(month.mem.some(function(m){return !m||typeof m.n!=='string'||!Number.isFinite(Number(m.a))||Number(m.a)<0||typeof m.to!=='string'||typeof m.ok!=='boolean'}))return null;
+    }
+    return data;
+  }
+  $('importJson').onclick=function(){if(!CAN){info('ไม่มีสิทธิ์นำเข้าข้อมูล');return}$('importFile').click()};
+  $('importFile').onchange=function(){
+    var file=this.files&&this.files[0];if(!file)return;
+    var input=this;var reader=new FileReader();
+    reader.onload=function(){
+      var data;try{data=validBackup(JSON.parse(String(reader.result)))}catch(e){data=null}
+      input.value='';if(!data){info('ไฟล์ JSON ไม่ถูกต้องหรือไม่มีข้อมูลสำรองที่รองรับ');return}
+      ask('นำเข้าข้อมูลนี้และแทนที่ข้อมูลปัจจุบันทั้งหมดหรือไม่? แนะนำให้ส่งออกข้อมูลปัจจุบันเก็บไว้ก่อน',function(){
+        S=data;cur=def();browsed=false;save();render();$('sync').textContent=DB?'กำลังบันทึกข้อมูลที่นำเข้า...':'โหมดเครื่องนี้ · นำเข้าข้อมูลแล้ว';
+      },'นำเข้าและแทนที่');
+    };
+    reader.onerror=function(){input.value='';info('อ่านไฟล์ไม่สำเร็จ ลองเลือกไฟล์อีกครั้ง')};
+    reader.readAsText(file);
+  };
+  $('exportJson').onclick=function(){
+    if(!CAN){info('ไม่มีสิทธิ์ส่งออกข้อมูล');return}
+    var backup={app:'Account_CSMS2',schemaVersion:1,exportedAt:new Date().toISOString(),data:S};
+    downloadFile('fund-backup-'+stamp()+'.json',JSON.stringify(backup,null,2),'application/json;charset=utf-8');
+  };
+  $('exportCsv').onclick=function(){
+    if(!CAN){info('ไม่มีสิทธิ์ส่งออกข้อมูล');return}
+    function cell(v){var s=String(v==null?'':v),c=s.charAt(0);if(c==='='||c==='+'||c==='-'||c==='@'||c==='\t'||c==='\r')s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
+    var rows=[['เดือน','ประเภท','จำนวนเงิน (บาท)','รายละเอียด','วันเวลาบันทึก']];
+    Object.keys(S.months||{}).sort().forEach(function(k){
+      var d=S.months[k];(d.tx||[]).forEach(function(t){rows.push([label(k),t.k==='in'?'รายรับ':'รายจ่าย',Number(t.a)||0,t.n||'',t.t?new Date(t.t).toISOString():''])});
+    });
+        var csv=String.fromCharCode(65279)+rows.map(function(r){return r.map(cell).join(',')}).join(String.fromCharCode(13,10));downloadFile('fund-transactions-'+stamp()+'.csv',csv,'text/csv;charset=utf-8');
+  };
   function adm(on){on=on&&CAN;document.body.classList.toggle('adm',on);$('lock').textContent=on?'ออกจากโหมดแอดมิน':'โหมดแอดมิน'}
   $('lock').onclick=function(){adm(!document.body.classList.contains('adm'))};
   function route(){var p=location.hash.slice(1);if(['summary','members','account'].indexOf(p)<0)p='summary';
