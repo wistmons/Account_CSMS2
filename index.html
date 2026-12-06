@@ -203,8 +203,16 @@ body.p-account .monnav{display:none}
     dlg('แก้ไขข้อมูลสมาชิก','<div class="row"><label>ชื่อ<input id="emN" value="'+esc(m.n)+'"></label><label>ยอดที่จ่าย (บาท)<input id="emA" type="number" inputmode="decimal" min="0" value="'+Number(m.a||0)+'"></label></div><div class="row"><label>จ่ายถึง<input id="emTo" value="'+esc(m.to||'-')+'"></label><label>สถานะ<select id="emOk"><option value="true"'+(m.ok?' selected':'')+'>จ่ายแล้ว</option><option value="false"'+(!m.ok?' selected':'')+'>ยังไม่จ่าย</option></select></label></div>','บันทึก',function(){
       var n=$('emN').value.trim(),a=Number($('emA').value);if(!n){$('emN').focus();return false}if(!Number.isFinite(a)||a<0){$('emA').focus();return false}
       m.n=n;m.a=a;m.to=$('emTo').value.trim()||'-';m.ok=$('emOk').value==='true';save();render()})}
-  function ensure(k){if(S.months[k])return;var ks=Object.keys(S.months).filter(function(x){return x<k}).sort(),pk=ks[ks.length-1],prev=pk?S.months[pk]:null;
-    S.months[k]={tx:prev?[{k:'in',a:bal(prev),n:'ยกยอดมาจากเดือน '+TH[+pk.split('-')[1]-1],t:Date.now()}]:[],mem:prev?prev.mem.map(function(x){return{n:x.n,a:x.a,to:x.to,ok:false}}):[]}}
+  function ensure(k){var ks=Object.keys(S.months).filter(function(x){return x<k}).sort(),pk=ks[ks.length-1],prev=pk?S.months[pk]:null;
+    if(S.months[k]){
+      var existing=S.months[k],first=existing.tx&&existing.tx[0];
+      if(prev&&first&&first.k==='in'&&typeof first.n==='string'&&first.n.indexOf('ยกยอดมาจากเดือน ' )===0){
+        var amount=bal(prev),name='ยกยอดมาจากเดือน '+TH[+pk.split('-')[1]-1];
+        if(Number(first.a)!==amount||first.n!==name){first.a=amount;first.n=name;return true}
+      }
+      return false;
+    }
+    S.months[k]={tx:prev?[{k:'in',a:bal(prev),n:'ยกยอดมาจากเดือน '+TH[+pk.split('-')[1]-1],t:Date.now()}]:[],mem:prev?prev.mem.map(function(x){return{n:x.n,a:x.a,to:x.to,ok:false}}):[]};return true}
   function bal(d){return d.tx.reduce(function(a,t){return a+(t.k==='in'?t.a:-t.a)},0)}
 
   function render(){
@@ -228,9 +236,9 @@ body.p-account .monnav{display:none}
   }
 
   $('mon').onchange=function(){cur=this.value;ensure(cur);S.cur=cur;browsed=false;save();render()};
-  $('mPrev').onclick=function(){var k=Object.keys(S.months).sort(),i=k.indexOf(cur);if(i>0){cur=k[i-1];browsed=true;render()}};
-  $('mNext').onclick=function(){var k=Object.keys(S.months).sort(),i=k.indexOf(cur);if(i>=0&&i<k.length-1){cur=k[i+1];browsed=true;render()}};
-  $('mNow').onclick=function(){cur=def();browsed=false;render()};
+  $('mPrev').onclick=function(){var k=Object.keys(S.months).sort(),i=k.indexOf(cur);if(i>0){cur=k[i-1];browsed=true;if(ensure(cur))save();render()}};
+  $('mNext').onclick=function(){var k=Object.keys(S.months).sort(),i=k.indexOf(cur);if(i>=0&&i<k.length-1){cur=k[i+1];browsed=true;if(ensure(cur))save();render()}};
+  $('mNow').onclick=function(){cur=def();browsed=false;if(ensure(cur))save();render()};
   $('seg').addEventListener('click',function(e){var t=e.target.getAttribute('data-t');if(!t)return;type=t;[].forEach.call($('seg').children,function(b){b.classList.toggle('on',b.getAttribute('data-t')===t)})});
   $('add').onclick=function(){var a=Number($('amt').value);if(!(a>0)){$('amt').focus();return}
     D().tx.push({k:type,a:a,n:$('note').value.trim()||(type==='in'?'รายรับ':'รายจ่าย'),t:Date.now()});save();$('amt').value='';$('note').value='';render();$('amt').focus()};
