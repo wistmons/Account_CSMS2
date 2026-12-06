@@ -87,10 +87,6 @@ body.p-account .monnav{display:none}
 .dlg h3{margin:0 0 12px;font-size:18px}
 .dlg p{margin:0 0 6px}
 .dlg .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
-.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
-.gallery-card{border:1px solid var(--line);border-radius:10px;padding:8px;background:#081444}
-.gallery-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#050b24;border-radius:6px}
-.gallery-card small{display:block;color:var(--mute);overflow-wrap:anywhere;margin-top:6px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -159,31 +155,37 @@ body.p-account .monnav{display:none}
   </div>
 
   </section>
-  <h2 class="adm-only" data-html2canvas-ignore>ภาพสรุปที่บันทึกจาก Cap</h2>
+  <h2 class="adm-only" data-html2canvas-ignore>นำเข้ารายการจากภาพ Cap</h2>
   <div class="panel adm-only" data-html2canvas-ignore>
-    <div class="row adm-only"><button id="galleryAdd" class="alt">เพิ่มภาพ Cap</button><input id="galleryFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div>
-    <p class="hint">กดบันทึกภาพจากปุ่ม Cap ก่อน แล้วเลือกไฟล์ภาพที่ดาวน์โหลดมา ภาพที่เพิ่มจะแสดงที่นี่และรวมอยู่ในไฟล์สำรอง JSON</p>
-    <p id="galleryStatus" class="hint" role="status" aria-live="polite"></p>
-    <div id="gallery" class="gallery"></div>
+    <div class="row"><button id="ocrChoose" class="alt">เลือกรูปภาพ Cap</button><input id="ocrFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div>
+    <p class="hint">เลือกรูปสรุปเดือนที่มีรายการรับ-จ่าย ระบบจะอ่านรายการให้ตรวจแก้ก่อนบันทึกลงเดือนที่เลือก และจะข้ามรายการยอดยกมาเพราะระบบยกยอดให้ตอนเปิดเดือนอยู่แล้ว</p>
+    <p id="ocrStatus" class="hint" role="status" aria-live="polite">ข้อมูลจะถูกอ่านในเบราว์เซอร์นี้ และไม่เพิ่มลงบัญชีจนกดบันทึก</p>
+    <div id="ocrReview" hidden>
+      <div class="row"><label>เดือนที่จะบันทึก<select id="ocrMonth"></select></label></div>
+      <div id="ocrRows"></div>
+      <div class="row"><button id="ocrAddRow" class="alt">เพิ่มแถว</button><button id="ocrSave">บันทึกรายการที่ตรวจแล้ว</button></div>
+      <details><summary>ข้อความที่อ่านได้จากภาพ</summary><textarea id="ocrRaw" rows="6" readonly style="width:100%;margin-top:8px"></textarea></details>
+    </div>
   </div>
   <button class="lock" id="lock" data-html2canvas-ignore style="display:none">โหมดแอดมิน</button>
 </div>
 <div class="shot" id="shot" hidden><img id="shotImg" alt="ภาพหน้าจอสรุปกองกลาง หรน2-ส."><div class="btns"><button id="shotSave">บันทึกลงอัลบั้ม</button><button id="shotClose" class="alt">ปิด</button></div><p>กด "บันทึกลงอัลบั้ม" แล้วเลือก "บันทึกรูปภาพ" ถ้าเมนูไม่ขึ้น ให้กดค้างที่รูปแล้วเลือกบันทึกรูปภาพ</p></div>
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true"><div class="box"><h3 id="dTitle"></h3><div id="dBody"></div><div class="btns"><button id="dNo" class="alt">ยกเลิก</button><button id="dOk">ตกลง</button></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
 (function(){
   var KEY='fund-v2',type='out',TH=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
   function seedMem(){return [['นายกฤติพงษ์ฯ',450,'ธ.ค.69'],['นายจิรัฏฐ์ฯ',250,'ธ.ค.69'],['นายประยูรฯ',400,'ธ.ค.69'],['นายยงยศฯ',400,'ธ.ค.69'],['นายวิศรุตฯ',300,'ธ.ค.69'],['นายอติคุณฯ',400,'ธ.ค.69'],['นายพงศ์นริศร์ฯ',350,'ธ.ค.69'],['นายจักรพันธุ์ฯ',150,'ธ.ค.69'],['นายรชตฯ',150,'ธ.ค.69'],['นายวรรฒสพล',100,'พ.ย.69']].map(function(m){return{n:m[0],a:m[1],to:m[2],ok:true}})}
   function seed(){var t=Date.now();return{months:{'2569-11':{tx:[{k:'in',a:3997,n:'ยกยอดมาจากเดือน ต.ค. 69',t:t},{k:'out',a:120,n:'ค่าเครื่องดื่มงานรื้ออุปกรณ์',t:t},{k:'out',a:565,n:'ค่าน้ำ กาแฟ Amazon',t:t}],mem:seedMem()}},photos:[]}}
-  var S=seed(),cur='2569-11',DB=null,CAN=false,browsed=false,galleryMessage='';
+  var S=seed(),cur='2569-11',DB=null,CAN=false,browsed=false,pendingOcr=[],ocrSkippedCarry=0;
   function def(){return S.cur&&S.months[S.cur]?S.cur:Object.keys(S.months).sort().pop()}
   var $=function(i){return document.getElementById(i)};
   var fmt=function(n){return n.toLocaleString('th-TH',{maximumFractionDigits:2})};
   var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
   var label=function(k){var p=k.split('-');return TH[+p[1]-1]+' '+p[0]};
   var D=function(){if(!S.months[cur])cur=Object.keys(S.months).sort().pop();return S.months[cur]};
-  function save(){if(!DB){try{localStorage.setItem('fund-local-v1',JSON.stringify(S));render();return true}catch(e){galleryMessage='บันทึกไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม กรุณาส่งออก JSON หรือเอาภาพเก่าออก';$('sync').textContent='บันทึกไม่สำเร็จ · พื้นที่เบราว์เซอร์อาจเต็ม';render();return false}}if(!CAN){render();return false}return DB.doc('fund/state').set(JSON.parse(JSON.stringify(S))).then(function(){return true}).catch(function(){$('sync').textContent='บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง';galleryMessage='บันทึกภาพไม่สำเร็จ ตรวจการเชื่อมต่อหรือส่งออก JSON สำรอง';render();return false})}
+  function save(){if(!DB){try{localStorage.setItem('fund-local-v1',JSON.stringify(S));render();return true}catch(e){$('sync').textContent='บันทึกไม่สำเร็จ · พื้นที่เบราว์เซอร์อาจเต็ม';render();return false}}if(!CAN){render();return false}return DB.doc('fund/state').set(JSON.parse(JSON.stringify(S))).then(function(){return true}).catch(function(){$('sync').textContent='บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง';render();return false})}
   function dlg(title,body,okText,onOk,noCancel){
     $('dTitle').textContent=title;$('dBody').innerHTML=body;$('dOk').textContent=okText||'ตกลง';$('dNo').style.display=noCancel?'none':'';
     $('dlg').hidden=false;
@@ -206,7 +208,6 @@ body.p-account .monnav{display:none}
   function bal(d){return d.tx.reduce(function(a,t){return a+(t.k==='in'?t.a:-t.a)},0)}
 
   function render(){
-    if(!Array.isArray(S.photos))S.photos=[];
     var d=D(),inc=0,exp=0;
     d.tx.forEach(function(t){if(t.k==='in')inc+=t.a;else exp+=t.a});
     var b=inc-exp,pct=inc>0?exp/inc*100:0;
@@ -224,8 +225,6 @@ body.p-account .monnav{display:none}
     $('memSum').textContent='จ่ายแล้ว '+(d.mem.length-no.length)+'/'+d.mem.length+' คน';
     $('late').textContent=no.length?'ยังไม่จ่าย '+no.length+' คน: '+no.map(function(m){return m.n}).join(', '):'';
     $('mem').innerHTML=d.mem.map(function(m,i){return '<li class="mem'+(m.ok?'':' unpaid')+'"><div>'+esc(m.n)+'<small>฿'+fmt(m.a)+' · จ่ายถึง '+esc(m.to)+'</small></div><button class="badge '+(m.ok?'ok':'no')+'" data-c="'+i+'">'+(m.ok?'จ่ายแล้ว':'ยังไม่จ่าย')+'</button><button class="x adm-only" data-me="'+i+'" aria-label="แก้ไขสมาชิก">✎</button><button class="x adm-only" data-m="'+i+'" aria-label="ลบสมาชิก">×</button></li>'}).join('');
-    $('gallery').innerHTML=S.photos.length?S.photos.map(function(p,i){return '<div class="gallery-card"><img src="'+esc(p.image)+'" alt="ภาพสรุป '+(i+1)+'"><small>'+esc(p.name||'ภาพจาก Cap')+'</small>'+(p.createdAt?'<small>'+new Date(p.createdAt).toLocaleString('th-TH')+'</small>':'')+'<button class="x adm-only" data-photo-del="'+i+'" aria-label="ลบภาพ">ลบภาพ</button></div>'}).join(''):'<div class="empty">ยังไม่มีภาพสรุป</div>';
-    $('galleryStatus').textContent=galleryMessage||(S.photos.length?'มีภาพ '+S.photos.length+' รูป · บันทึกในเบราว์เซอร์นี้':'เลือกรูปที่บันทึกจาก Cap เพื่อเพิ่ม');
   }
 
   $('mon').onchange=function(){cur=this.value;ensure(cur);S.cur=cur;browsed=false;save();render()};
@@ -235,18 +234,51 @@ body.p-account .monnav{display:none}
   $('seg').addEventListener('click',function(e){var t=e.target.getAttribute('data-t');if(!t)return;type=t;[].forEach.call($('seg').children,function(b){b.classList.toggle('on',b.getAttribute('data-t')===t)})});
   $('add').onclick=function(){var a=Number($('amt').value);if(!(a>0)){$('amt').focus();return}
     D().tx.push({k:type,a:a,n:$('note').value.trim()||(type==='in'?'รายรับ':'รายจ่าย'),t:Date.now()});save();$('amt').value='';$('note').value='';render();$('amt').focus()};
-  function readPhoto(file,done){
-    if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>10*1024*1024){info('เลือกรูป JPG, PNG หรือ WebP ขนาดไม่เกิน 10 MB');return}
-    var reader=new FileReader();reader.onerror=function(){info('อ่านรูปไม่สำเร็จ')};reader.onload=function(){
-      var img=new Image();img.onerror=function(){info('ไฟล์รูปนี้เปิดไม่ได้')};img.onload=function(){
-        var scale=Math.min(1,1200/Math.max(img.width,img.height)),w=Math.max(1,Math.round(img.width*scale)),h=Math.max(1,Math.round(img.height*scale)),canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
-        var ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);done(canvas.toDataURL('image/jpeg',.66));
-      };img.src=String(reader.result);
-    };reader.readAsDataURL(file);
+  function normalizeDigits(s){return String(s).replace(/[๐-๙]/g,function(c){return '๐๑๒๓๔๕๖๗๘๙'.indexOf(c)})}
+  function extractTransactions(text){
+    var ignored=/ยอดคงเหลือ|รวมรายรับ|รวมรายจ่าย|ใช้ไป|รายการรับ.?จ่าย|จำนวนเงิน|บาท\s*\)|จ่ายแล้ว/i,carry=/ยก\s*ยอด|ยอด\s*ยกมา|ยกมา/;
+    ocrSkippedCarry=0;
+    return normalizeDigits(text).split(/\r?\n/).map(function(line){
+      line=line.replace(/\s+/g,' ').trim();if(!line)return null;if(carry.test(line)){ocrSkippedCarry++;return null}if(ignored.test(line))return null;
+      var m=/([+\-−–])\s*[฿B8]?\s*(\d[\d,]*(?:\.\d{1,2})?)/.exec(line);if(!m)return null;
+      var name=line.slice(0,m.index).replace(/[|•·]+/g,' ').trim();if(name.length<2)return null;
+      var amount=Number(m[2].replace(/,/g,''));if(!Number.isFinite(amount)||amount<=0)return null;
+      return{k:(m[1]==='+'?'in':'out'),a:amount,n:name};
+    }).filter(Boolean);
   }
-  $('galleryAdd').onclick=function(){if(CAN)$('galleryFile').click()};
-  $('galleryFile').onchange=function(){var f=this.files&&this.files[0],input=this;input.value='';if(!f)return;galleryMessage='กำลังประมวลผลรูปภาพ...';render();readPhoto(f,function(data){var total=S.photos.reduce(function(n,p){return n+(p.image?p.image.length:0)},0);if(total+data.length>900000){galleryMessage='เพิ่มไม่ได้: ขนาดภาพรวมเกิน 0.9 MB กรุณาลบภาพเก่าหรือลดจำนวนภาพก่อน';render();info('ขนาดภาพรวมเกิน 0.9 MB กรุณาลบภาพเก่าหรือลดจำนวนภาพก่อน');return}S.photos.push({name:f.name,image:data,createdAt:Date.now()});galleryMessage='เพิ่มภาพแล้ว · กำลังบันทึก...';render();var result=save();if(result&&typeof result.then==='function'){result.then(function(ok){galleryMessage=ok?'เพิ่มภาพแล้ว '+S.photos.length+' รูป · บันทึกข้อมูลกลางสำเร็จ':'บันทึกไม่สำเร็จ ภาพนี้ยังอยู่ในหน้านี้ชั่วคราว กรุณาส่งออก JSON';render()})}else{galleryMessage=result?'เพิ่มภาพแล้ว '+S.photos.length+' รูป · บันทึกในเบราว์เซอร์เครื่องนี้แล้ว':'บันทึกไม่สำเร็จ ภาพนี้ยังอยู่ในหน้านี้ชั่วคราว กรุณาส่งออก JSON';render()}})};
-  $('gallery').addEventListener('click',function(e){var b=e.target.closest('[data-photo-del]');if(!b)return;var i=Number(b.getAttribute('data-photo-del'));ask('ลบภาพนี้ออกจากรายการภาพสรุป?',function(){S.photos.splice(i,1);save();render()},'ลบภาพ')});
+  function renderOcrRows(){
+    $('ocrRows').innerHTML=pendingOcr.map(function(r,i){return '<div class="row" data-ocr-row="'+i+'"><label>รายละเอียด<input data-ocr-name value="'+esc(r.n)+'"></label><label>ประเภท<select data-ocr-type><option value="in"'+(r.k==='in'?' selected':'')+'>รายรับ</option><option value="out"'+(r.k==='out'?' selected':'')+'>รายจ่าย</option></select></label><label>จำนวนเงิน<input data-ocr-amount type="number" min="0.01" step="0.01" value="'+r.a+'"></label><button type="button" class="alt" data-ocr-delete="'+i+'" aria-label="ลบแถว">ลบแถว</button></div>'}).join('');
+    $('ocrReview').hidden=false;
+  }
+  $('ocrChoose').onclick=function(){if(CAN)$('ocrFile').click()};
+  $('ocrFile').onchange=async function(){
+    var file=this.files&&this.files[0];this.value='';if(!file)return;
+    pendingOcr=[];$('ocrRows').innerHTML='';$('ocrReview').hidden=true;$('ocrRaw').value='';
+    if(!/^image\/(jpeg|png|webp)$/.test(file.type)){ $('ocrStatus').textContent='ไฟล์นี้ไม่ใช่รูป JPG, PNG หรือ WebP';return }
+    if(!window.Tesseract){$('ocrStatus').textContent='โหลดระบบอ่านภาพไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่';return}
+    var worker=null;
+    try{
+      $('ocrStatus').textContent='กำลังเตรียมระบบอ่านภาษาไทย (ครั้งแรกอาจใช้เวลาสักครู่)...';
+      worker=await Tesseract.createWorker('tha+eng',1,{logger:function(m){if(m.status==='recognizing text'&&m.progress){$('ocrStatus').textContent='กำลังอ่านตัวอักษร '+Math.round(m.progress*100)+'%'}}});
+      var result=await worker.recognize(file),raw=result.data.text||'';$('ocrRaw').value=raw;pendingOcr=extractTransactions(raw);
+      if(!pendingOcr.length){$('ocrStatus').textContent='อ่านภาพแล้ว แต่ยังจับรายการพร้อมจำนวนเงินไม่ได้ ตรวจข้อความ OCR ด้านล่าง หรือแนบภาพชัดขึ้น';return}
+      var opts=Object.keys(S.months).sort();if(opts.indexOf(cur)<0)opts.push(cur);opts.sort();$('ocrMonth').innerHTML=opts.map(function(k){return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+label(k)+'</option>'}).join('');
+      renderOcrRows();$('ocrStatus').textContent='พบ '+pendingOcr.length+' รายการ · ข้ามยอดยกมา '+ocrSkippedCarry+' บรรทัด กรุณาตรวจชื่อ ประเภท และยอดก่อนบันทึก';
+    }catch(e){$('ocrStatus').textContent='อ่านรูปไม่สำเร็จ ตรวจอินเทอร์เน็ตหรือใช้ภาพที่คมชัดขึ้น แล้วลองอีกครั้ง'}
+    finally{if(worker)try{await worker.terminate()}catch(e){}}
+  };
+  $('ocrAddRow').onclick=function(){pendingOcr.push({k:'out',a:'',n:''});renderOcrRows()};
+  $('ocrRows').addEventListener('click',function(e){var b=e.target.closest('[data-ocr-delete]');if(!b)return;pendingOcr.splice(Number(b.getAttribute('data-ocr-delete')),1);renderOcrRows()});
+  $('ocrSave').onclick=function(){
+    var rows=[].slice.call($('ocrRows').querySelectorAll('[data-ocr-row]')).map(function(row){return{k:row.querySelector('[data-ocr-type]').value,a:Number(row.querySelector('[data-ocr-amount]').value),n:row.querySelector('[data-ocr-name]').value.trim()}});
+    if(!rows.length){$('ocrStatus').textContent='ยังไม่มีรายการให้บันทึก';return}
+    if(rows.some(function(r){return !r.n||!Number.isFinite(r.a)||r.a<=0})){$('ocrStatus').textContent='กรุณากรอกรายละเอียดและยอดเงินให้ครบทุกแถว';return}
+    var before=JSON.parse(JSON.stringify(S)),monthKey=$('ocrMonth').value;ensure(monthKey);S.cur=monthKey;cur=monthKey;
+    rows.forEach(function(r){D().tx.push({k:r.k,a:r.a,n:r.n,t:Date.now()})});render();$('ocrStatus').textContent='กำลังบันทึกรายการ...';
+    function finish(ok){if(!ok){S=before;cur=def();render();$('ocrStatus').textContent='บันทึกไม่สำเร็จ ข้อมูลยังไม่ถูกเพิ่ม กรุณาลองอีกครั้ง';return}pendingOcr=[];$('ocrRows').innerHTML='';$('ocrReview').hidden=true;$('ocrStatus').textContent='บันทึก '+rows.length+' รายการใน '+label(monthKey)+' แล้ว · ข้ามยอดยกมา '+ocrSkippedCarry+' บรรทัด · แก้ไขย้อนหลังได้ · '+(DB?'ข้อมูลกลาง':'เบราว์เซอร์เครื่องนี้')}
+    var result=save();if(result&&typeof result.then==='function')result.then(finish);else finish(result);
+  };
+  $('ocrRows').addEventListener('input',function(e){var row=e.target.closest('[data-ocr-row]');if(!row)return;var i=Number(row.getAttribute('data-ocr-row'));if(!pendingOcr[i])return;if(e.target.hasAttribute('data-ocr-name'))pendingOcr[i].n=e.target.value;else if(e.target.hasAttribute('data-ocr-amount'))pendingOcr[i].a=e.target.value;else if(e.target.hasAttribute('data-ocr-type'))pendingOcr[i].k=e.target.value});
   $('log').addEventListener('click',function(e){var el=e.target.closest('button');if(!el)return;var i=el.getAttribute('data-i'),ed=el.getAttribute('data-e');if(ed!==null)editTx(+ed);else if(i!==null)ask('ลบรายการนี้?',function(){D().tx.splice(+i,1);save();render()},'ลบ')});
   $('mem').addEventListener('click',function(e){var c=e.target.getAttribute('data-c'),m=e.target.getAttribute('data-m'),me=e.target.getAttribute('data-me'),d=D();
     if(c!==null){d.mem[+c].ok=!d.mem[+c].ok;save();render()}
