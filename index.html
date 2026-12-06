@@ -163,6 +163,7 @@ body.p-account .monnav{display:none}
   <div class="panel adm-only" data-html2canvas-ignore>
     <div class="row adm-only"><button id="galleryAdd" class="alt">เพิ่มภาพ Cap</button><input id="galleryFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div>
     <p class="hint">กดบันทึกภาพจากปุ่ม Cap ก่อน แล้วเลือกไฟล์ภาพที่ดาวน์โหลดมา ภาพที่เพิ่มจะแสดงที่นี่และรวมอยู่ในไฟล์สำรอง JSON</p>
+    <p id="galleryStatus" class="hint" role="status" aria-live="polite"></p>
     <div id="gallery" class="gallery"></div>
   </div>
   <button class="lock" id="lock" data-html2canvas-ignore style="display:none">โหมดแอดมิน</button>
@@ -175,14 +176,14 @@ body.p-account .monnav{display:none}
   var KEY='fund-v2',type='out',TH=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
   function seedMem(){return [['นายกฤติพงษ์ฯ',450,'ธ.ค.69'],['นายจิรัฏฐ์ฯ',250,'ธ.ค.69'],['นายประยูรฯ',400,'ธ.ค.69'],['นายยงยศฯ',400,'ธ.ค.69'],['นายวิศรุตฯ',300,'ธ.ค.69'],['นายอติคุณฯ',400,'ธ.ค.69'],['นายพงศ์นริศร์ฯ',350,'ธ.ค.69'],['นายจักรพันธุ์ฯ',150,'ธ.ค.69'],['นายรชตฯ',150,'ธ.ค.69'],['นายวรรฒสพล',100,'พ.ย.69']].map(function(m){return{n:m[0],a:m[1],to:m[2],ok:true}})}
   function seed(){var t=Date.now();return{months:{'2569-11':{tx:[{k:'in',a:3997,n:'ยกยอดมาจากเดือน ต.ค. 69',t:t},{k:'out',a:120,n:'ค่าเครื่องดื่มงานรื้ออุปกรณ์',t:t},{k:'out',a:565,n:'ค่าน้ำ กาแฟ Amazon',t:t}],mem:seedMem()}},photos:[]}}
-  var S=seed(),cur='2569-11',DB=null,CAN=false,browsed=false;
+  var S=seed(),cur='2569-11',DB=null,CAN=false,browsed=false,galleryMessage='';
   function def(){return S.cur&&S.months[S.cur]?S.cur:Object.keys(S.months).sort().pop()}
   var $=function(i){return document.getElementById(i)};
   var fmt=function(n){return n.toLocaleString('th-TH',{maximumFractionDigits:2})};
   var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
   var label=function(k){var p=k.split('-');return TH[+p[1]-1]+' '+p[0]};
   var D=function(){if(!S.months[cur])cur=Object.keys(S.months).sort().pop();return S.months[cur]};
-  function save(){if(!DB){try{localStorage.setItem('fund-local-v1',JSON.stringify(S))}catch(e){}render();return}if(!CAN){render();return}DB.doc('fund/state').set(JSON.parse(JSON.stringify(S))).catch(function(){$('sync').textContent='บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'})}
+  function save(){if(!DB){try{localStorage.setItem('fund-local-v1',JSON.stringify(S));render();return true}catch(e){galleryMessage='บันทึกไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม กรุณาส่งออก JSON หรือเอาภาพเก่าออก';$('sync').textContent='บันทึกไม่สำเร็จ · พื้นที่เบราว์เซอร์อาจเต็ม';render();return false}}if(!CAN){render();return false}return DB.doc('fund/state').set(JSON.parse(JSON.stringify(S))).then(function(){return true}).catch(function(){$('sync').textContent='บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง';galleryMessage='บันทึกภาพไม่สำเร็จ ตรวจการเชื่อมต่อหรือส่งออก JSON สำรอง';render();return false})}
   function dlg(title,body,okText,onOk,noCancel){
     $('dTitle').textContent=title;$('dBody').innerHTML=body;$('dOk').textContent=okText||'ตกลง';$('dNo').style.display=noCancel?'none':'';
     $('dlg').hidden=false;
@@ -224,6 +225,7 @@ body.p-account .monnav{display:none}
     $('late').textContent=no.length?'ยังไม่จ่าย '+no.length+' คน: '+no.map(function(m){return m.n}).join(', '):'';
     $('mem').innerHTML=d.mem.map(function(m,i){return '<li class="mem'+(m.ok?'':' unpaid')+'"><div>'+esc(m.n)+'<small>฿'+fmt(m.a)+' · จ่ายถึง '+esc(m.to)+'</small></div><button class="badge '+(m.ok?'ok':'no')+'" data-c="'+i+'">'+(m.ok?'จ่ายแล้ว':'ยังไม่จ่าย')+'</button><button class="x adm-only" data-me="'+i+'" aria-label="แก้ไขสมาชิก">✎</button><button class="x adm-only" data-m="'+i+'" aria-label="ลบสมาชิก">×</button></li>'}).join('');
     $('gallery').innerHTML=S.photos.length?S.photos.map(function(p,i){return '<div class="gallery-card"><img src="'+esc(p.image)+'" alt="ภาพสรุป '+(i+1)+'"><small>'+esc(p.name||'ภาพจาก Cap')+'</small>'+(p.createdAt?'<small>'+new Date(p.createdAt).toLocaleString('th-TH')+'</small>':'')+'<button class="x adm-only" data-photo-del="'+i+'" aria-label="ลบภาพ">ลบภาพ</button></div>'}).join(''):'<div class="empty">ยังไม่มีภาพสรุป</div>';
+    $('galleryStatus').textContent=galleryMessage||(S.photos.length?'มีภาพ '+S.photos.length+' รูป · บันทึกในเบราว์เซอร์นี้':'เลือกรูปที่บันทึกจาก Cap เพื่อเพิ่ม');
   }
 
   $('mon').onchange=function(){cur=this.value;ensure(cur);S.cur=cur;browsed=false;save();render()};
@@ -243,7 +245,7 @@ body.p-account .monnav{display:none}
     };reader.readAsDataURL(file);
   }
   $('galleryAdd').onclick=function(){if(CAN)$('galleryFile').click()};
-  $('galleryFile').onchange=function(){var f=this.files&&this.files[0],input=this;input.value='';if(!f)return;readPhoto(f,function(data){var total=S.photos.reduce(function(n,p){return n+(p.image?p.image.length:0)},0);if(total+data.length>900000){info('ขนาดภาพรวมเกิน 0.9 MB กรุณาลบภาพเก่าหรือลดจำนวนภาพก่อน');return}S.photos.push({name:f.name,image:data,createdAt:Date.now()});save();render()})};
+  $('galleryFile').onchange=function(){var f=this.files&&this.files[0],input=this;input.value='';if(!f)return;galleryMessage='กำลังประมวลผลรูปภาพ...';render();readPhoto(f,function(data){var total=S.photos.reduce(function(n,p){return n+(p.image?p.image.length:0)},0);if(total+data.length>900000){galleryMessage='เพิ่มไม่ได้: ขนาดภาพรวมเกิน 0.9 MB กรุณาลบภาพเก่าหรือลดจำนวนภาพก่อน';render();info('ขนาดภาพรวมเกิน 0.9 MB กรุณาลบภาพเก่าหรือลดจำนวนภาพก่อน');return}S.photos.push({name:f.name,image:data,createdAt:Date.now()});galleryMessage='เพิ่มภาพแล้ว · กำลังบันทึก...';render();var result=save();if(result&&typeof result.then==='function'){result.then(function(ok){galleryMessage=ok?'เพิ่มภาพแล้ว '+S.photos.length+' รูป · บันทึกข้อมูลกลางสำเร็จ':'บันทึกไม่สำเร็จ ภาพนี้ยังอยู่ในหน้านี้ชั่วคราว กรุณาส่งออก JSON';render()})}else{galleryMessage=result?'เพิ่มภาพแล้ว '+S.photos.length+' รูป · บันทึกในเบราว์เซอร์เครื่องนี้แล้ว':'บันทึกไม่สำเร็จ ภาพนี้ยังอยู่ในหน้านี้ชั่วคราว กรุณาส่งออก JSON';render()}})};
   $('gallery').addEventListener('click',function(e){var b=e.target.closest('[data-photo-del]');if(!b)return;var i=Number(b.getAttribute('data-photo-del'));ask('ลบภาพนี้ออกจากรายการภาพสรุป?',function(){S.photos.splice(i,1);save();render()},'ลบภาพ')});
   $('log').addEventListener('click',function(e){var el=e.target.closest('button');if(!el)return;var i=el.getAttribute('data-i'),ed=el.getAttribute('data-e');if(ed!==null)editTx(+ed);else if(i!==null)ask('ลบรายการนี้?',function(){D().tx.splice(+i,1);save();render()},'ลบ')});
   $('mem').addEventListener('click',function(e){var c=e.target.getAttribute('data-c'),m=e.target.getAttribute('data-m'),me=e.target.getAttribute('data-me'),d=D();
