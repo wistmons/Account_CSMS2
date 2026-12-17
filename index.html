@@ -92,6 +92,14 @@ body.mlock .lk{display:none!important}
 body.mlock .badge{pointer-events:none}
 .adv{color:var(--cyan)}
 .advline{color:var(--cyan);font-size:clamp(13px,1.6vw,17px);margin-top:8px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.split[hidden]{display:none}
+.sbox{background:var(--panel);border:1px solid #1c3a86;border-radius:14px;padding:12px 14px}
+.sbox span{display:block;color:var(--mute);font-size:13px}
+.sbox b{font-size:clamp(22px,5vw,34px);font-weight:800}
+.sbox.y70{border-color:var(--cyan)}
+.sbox.y70 b{color:var(--cyan)}
+.splitnote{color:var(--mute);font-size:12px;margin-top:6px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -102,7 +110,9 @@ body.mlock .badge{pointer-events:none}
   <nav class="nav" aria-label="เมนูหลัก" data-html2canvas-ignore><a href="#summary" data-p="summary">สรุป</a><a href="#members" data-p="members">รายชื่อ</a><a href="#account" data-p="account">เลขบัญชี</a></nav>
   <div style="text-align:right;margin-top:10px" data-html2canvas-ignore><button id="cap" class="alt">📷 บันทึกเป็นรูป</button></div>
   <section id="p-summary" class="pg on">
-  <div class="lbl">ยอดคงเหลือ</div>
+  <div class="split" id="split" hidden><div class="sbox y69"><span id="splitAL"></span><b id="splitA">฿0</b></div><div class="sbox y70"><span id="splitBL"></span><b id="splitB">฿0</b></div></div>
+  <div class="splitnote" id="splitNote"></div>
+  <div class="lbl" id="balLbl">ยอดคงเหลือ</div>
   <div class="total" id="bal"><i>฿</i><span id="balN">0</span><span class="em">💸</span></div>
   <div class="stats">
     <div class="stat"><b class="in" id="sIn">0</b><span>รวมรายรับ (บาท)</span></div>
@@ -111,7 +121,6 @@ body.mlock .badge{pointer-events:none}
   </div>
   <div class="bar"><div id="prog" style="width:0"></div></div>
   <div class="next" id="next"></div>
-  <div class="advline" id="advLine"></div>
 
   <h2>รายการรับ-จ่าย</h2>
   <ul id="log"></ul>
@@ -234,29 +243,34 @@ body.mlock .badge{pointer-events:none}
   function ensure(k){var ks=Object.keys(S.months).filter(function(x){return x<k}).sort(),pk=ks[ks.length-1],prev=pk?S.months[pk]:null;
     if(S.months[k]){
       var existing=S.months[k];if(existing.locked)return false;var first=existing.tx&&existing.tx[0];
-      if(prev&&first&&first.k==='in'&&typeof first.n==='string'&&first.n.indexOf('ยกยอดมาจากเดือน ' )===0){
+      if(prev&&k.slice(0,4)===pk.slice(0,4)&&first&&first.k==='in'&&typeof first.n==='string'&&first.n.indexOf('ยกยอดมาจากเดือน ' )===0){
         var amount=bal(prev),name='ยกยอดมาจากเดือน '+TH[+pk.split('-')[1]-1];
         if(Number(first.a)!==amount||first.n!==name){first.a=amount;first.n=name;return true}
       }
       return false;
     }
-    S.months[k]={tx:prev?[{k:'in',a:bal(prev),n:'ยกยอดมาจากเดือน '+TH[+pk.split('-')[1]-1],t:Date.now()}].concat(advCarry(k,pk)):[],mem:prev?prev.mem.map(function(x){return{n:x.n,a:x.a,to:x.to,ok:false}}):[]};return true}
+    S.months[k]={tx:prev?carryTx(k,pk,prev):[],mem:prev?prev.mem.map(function(x){return{n:x.n,a:x.a,to:x.to,ok:false}}):[]};return true}
   function initialMonth(k){
     if(k==='2569-11'){
       var defaults=seed().months[k];
       return{tx:defaults.tx,mem:defaults.mem};
     }
     var ks=Object.keys(S.months).filter(function(x){return x<k}).sort(),pk=ks[ks.length-1],prev=pk?S.months[pk]:null;
-    return{tx:prev?[{k:'in',a:bal(prev),n:'ยกยอดมาจากเดือน '+TH[+pk.split('-')[1]-1],t:Date.now()}].concat(advCarry(k,pk)):[],mem:prev?(prev.mem||[]).map(function(x){return{n:x.n,a:x.a,to:x.to,ok:false}}):[]};
+    return{tx:prev?carryTx(k,pk,prev):[],mem:prev?(prev.mem||[]).map(function(x){return{n:x.n,a:x.a,to:x.to,ok:false}}):[]};
   }
   function bal(d){return d.tx.reduce(function(a,t){if(t.adv)return a;return a+(t.k==='in'?t.a:-t.a)},0)}
   function advCarry(k,pk){var out=[];if(!pk||k.slice(0,4)===pk.slice(0,4))return out;var y=pk.slice(0,4);Object.keys(S.months).forEach(function(m){if(m.slice(0,4)===y)(S.months[m].tx||[]).forEach(function(t){if(t.adv)out.push({k:'in',a:t.a,n:'รับล่วงหน้าจากปี '+y.slice(2)+': '+t.n,t:Date.now()})})});return out}
+  function carryTx(k,pk,prev){if(k.slice(0,4)!==pk.slice(0,4))return advCarry(k,pk);return [{k:'in',a:bal(prev),n:'ยกยอดมาจากเดือน '+TH[+pk.split('-')[1]-1],t:Date.now()}]}
 
   function render(){
     var d=D(),inc=0,exp=0;
     var adv=0;d.tx.forEach(function(t){if(t.adv){adv+=t.a;return}if(t.k==='in')inc+=t.a;else exp+=t.a});
     var b=inc-exp,pct=inc>0?exp/inc*100:0;
-    $('advLine').textContent=adv>0?'รับล่วงหน้าสำหรับปีถัดไป ฿'+fmt(adv)+' (ไม่รวมในยอดข้างต้น จะยกเป็นรายรับต้นปีถัดไป)':'';
+    var y0=+cur.slice(0,4),yA=String(y0).slice(2),yB=String(y0+1).slice(2);
+    $('split').hidden=!(adv>0);$('splitNote').textContent=adv>0?'เงินในบัญชีรวม ฿'+fmt(b+adv)+' = ปี '+yA+' ฿'+fmt(b)+' + ปี '+yB+' ฿'+fmt(adv):'';
+    $('balLbl').textContent=adv>0?'ยอดคงเหลือ ปี '+yA+' (ไม่รวมยอดปี '+yB+')':'ยอดคงเหลือ';
+    $('splitAL').textContent='ยอดปี '+yA+' (คงเหลือ)';$('splitBL').textContent='ยอดปี '+yB+' (รับล่วงหน้า)';
+    $('splitA').textContent='฿'+fmt(b);$('splitB').textContent='฿'+fmt(adv);
     document.body.classList.toggle('mlock',!!d.locked);$('lockM').textContent=d.locked?'ปลดล็อกเดือนนี้':'ล็อกเดือนนี้';
     var ks={};for(var m=1;m<=12;m++)ks['2569-'+(m<10?'0':'')+m]=1;Object.keys(S.months).forEach(function(k){ks[k]=1});
     $('mon').innerHTML=Object.keys(ks).sort().map(function(k){return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+label(k)+(S.months[k]?'':' (ยังไม่มีข้อมูล)')+'</option>'}).join('');
