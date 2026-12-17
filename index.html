@@ -90,6 +90,8 @@ body.p-account .monnav{display:none}
 .dlg .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
 body.mlock .lk{display:none!important}
 body.mlock .badge{pointer-events:none}
+.adv{color:var(--cyan)}
+.advline{color:var(--cyan);font-size:clamp(13px,1.6vw,17px);margin-top:8px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -109,6 +111,7 @@ body.mlock .badge{pointer-events:none}
   </div>
   <div class="bar"><div id="prog" style="width:0"></div></div>
   <div class="next" id="next"></div>
+  <div class="advline" id="advLine"></div>
 
   <h2>รายการรับ-จ่าย</h2>
   <ul id="log"></ul>
@@ -119,6 +122,7 @@ body.mlock .badge{pointer-events:none}
     <div class="row">
       <label>จำนวนเงิน (บาท)<input id="amt" type="number" inputmode="decimal" min="0" placeholder="เช่น 120"></label>
       <label>รายละเอียด<input id="note" placeholder="เช่น ค่าน้ำ กาแฟ"></label>
+      <label>รับล่วงหน้าสำหรับปีถัดไป (เฉพาะรายรับ)<select id="advSel"><option value="0">ไม่ใช่</option><option value="1">ใช่ (ไม่นับในยอดปีนี้)</option></select></label>
     </div>
     <button id="add">บันทึกรายการ</button>
   </div>
@@ -220,9 +224,9 @@ body.mlock .badge{pointer-events:none}
   function ask(msg,fn,okText){dlg('ยืนยัน','<p>'+esc(msg)+'</p>',okText||'ยืนยัน',function(){fn()})}
   function info(msg){dlg('แจ้งเตือน','<p>'+esc(msg)+'</p>','ปิด',null,true)}
   function editTx(i){var t=D().tx[i];if(!t)return;
-    dlg('แก้ไขรายการ','<div class="row"><label>ประเภท<select id="eK"><option value="in"'+(t.k==='in'?' selected':'')+'>รายรับ</option><option value="out"'+(t.k==='out'?' selected':'')+'>รายจ่าย</option></select></label></div><div class="row"><label>รายละเอียด<input id="eN" value="'+esc(t.n)+'"></label><label>จำนวนเงิน (บาท)<input id="eA" type="number" inputmode="decimal" min="0" value="'+t.a+'"></label></div>','บันทึก',function(){
+    dlg('แก้ไขรายการ','<div class="row"><label>ประเภท<select id="eK"><option value="in"'+(t.k==='in'?' selected':'')+'>รายรับ</option><option value="out"'+(t.k==='out'?' selected':'')+'>รายจ่าย</option></select></label></div><div class="row"><label>รายละเอียด<input id="eN" value="'+esc(t.n)+'"></label><label>จำนวนเงิน (บาท)<input id="eA" type="number" inputmode="decimal" min="0" value="'+t.a+'"></label></div><div class="row"><label>รับล่วงหน้าสำหรับปีถัดไป (เฉพาะรายรับ)<select id="eAdv"><option value="0"'+(!t.adv?' selected':'')+'>ไม่ใช่</option><option value="1"'+(t.adv?' selected':'')+'>ใช่ (ไม่นับในยอดปีนี้ ยกไปต้นปีถัดไป)</option></select></label></div>','บันทึก',function(){
       var a=Number($('eA').value);if(!(a>0)){$('eA').focus();return false}
-      t.k=$('eK').value;t.a=a;t.n=$('eN').value.trim()||(t.k==='in'?'รายรับ':'รายจ่าย');save();render()})}
+      t.k=$('eK').value;t.a=a;t.n=$('eN').value.trim()||(t.k==='in'?'รายรับ':'รายจ่าย');if(t.k==='in'&&$('eAdv').value==='1')t.adv=true;else delete t.adv;save();render()})}
   function editMem(i){var m=D().mem[i];if(!m)return;
     dlg('แก้ไขข้อมูลสมาชิก','<div class="row"><label>ชื่อ<input id="emN" value="'+esc(m.n)+'"></label><label>ยอดที่จ่าย (บาท)<input id="emA" type="number" inputmode="decimal" min="0" value="'+Number(m.a||0)+'"></label></div><div class="row"><label>จ่ายถึง<input id="emTo" value="'+esc(m.to||'-')+'"></label><label>สถานะ<select id="emOk"><option value="true"'+(m.ok?' selected':'')+'>จ่ายแล้ว</option><option value="false"'+(!m.ok?' selected':'')+'>ยังไม่จ่าย</option></select></label></div>','บันทึก',function(){
       var n=$('emN').value.trim(),a=Number($('emA').value);if(!n){$('emN').focus();return false}if(!Number.isFinite(a)||a<0){$('emA').focus();return false}
@@ -236,21 +240,23 @@ body.mlock .badge{pointer-events:none}
       }
       return false;
     }
-    S.months[k]={tx:prev?[{k:'in',a:bal(prev),n:'ยกยอดมาจากเดือน '+TH[+pk.split('-')[1]-1],t:Date.now()}]:[],mem:prev?prev.mem.map(function(x){return{n:x.n,a:x.a,to:x.to,ok:false}}):[]};return true}
+    S.months[k]={tx:prev?[{k:'in',a:bal(prev),n:'ยกยอดมาจากเดือน '+TH[+pk.split('-')[1]-1],t:Date.now()}].concat(advCarry(k,pk)):[],mem:prev?prev.mem.map(function(x){return{n:x.n,a:x.a,to:x.to,ok:false}}):[]};return true}
   function initialMonth(k){
     if(k==='2569-11'){
       var defaults=seed().months[k];
       return{tx:defaults.tx,mem:defaults.mem};
     }
     var ks=Object.keys(S.months).filter(function(x){return x<k}).sort(),pk=ks[ks.length-1],prev=pk?S.months[pk]:null;
-    return{tx:prev?[{k:'in',a:bal(prev),n:'ยกยอดมาจากเดือน '+TH[+pk.split('-')[1]-1],t:Date.now()}]:[],mem:prev?(prev.mem||[]).map(function(x){return{n:x.n,a:x.a,to:x.to,ok:false}}):[]};
+    return{tx:prev?[{k:'in',a:bal(prev),n:'ยกยอดมาจากเดือน '+TH[+pk.split('-')[1]-1],t:Date.now()}].concat(advCarry(k,pk)):[],mem:prev?(prev.mem||[]).map(function(x){return{n:x.n,a:x.a,to:x.to,ok:false}}):[]};
   }
-  function bal(d){return d.tx.reduce(function(a,t){return a+(t.k==='in'?t.a:-t.a)},0)}
+  function bal(d){return d.tx.reduce(function(a,t){if(t.adv)return a;return a+(t.k==='in'?t.a:-t.a)},0)}
+  function advCarry(k,pk){var out=[];if(!pk||k.slice(0,4)===pk.slice(0,4))return out;var y=pk.slice(0,4);Object.keys(S.months).forEach(function(m){if(m.slice(0,4)===y)(S.months[m].tx||[]).forEach(function(t){if(t.adv)out.push({k:'in',a:t.a,n:'รับล่วงหน้าจากปี '+y.slice(2)+': '+t.n,t:Date.now()})})});return out}
 
   function render(){
     var d=D(),inc=0,exp=0;
-    d.tx.forEach(function(t){if(t.k==='in')inc+=t.a;else exp+=t.a});
+    var adv=0;d.tx.forEach(function(t){if(t.adv){adv+=t.a;return}if(t.k==='in')inc+=t.a;else exp+=t.a});
     var b=inc-exp,pct=inc>0?exp/inc*100:0;
+    $('advLine').textContent=adv>0?'รับล่วงหน้าสำหรับปีถัดไป ฿'+fmt(adv)+' (ไม่รวมในยอดข้างต้น จะยกเป็นรายรับต้นปีถัดไป)':'';
     document.body.classList.toggle('mlock',!!d.locked);$('lockM').textContent=d.locked?'ปลดล็อกเดือนนี้':'ล็อกเดือนนี้';
     var ks={};for(var m=1;m<=12;m++)ks['2569-'+(m<10?'0':'')+m]=1;Object.keys(S.months).forEach(function(k){ks[k]=1});
     $('mon').innerHTML=Object.keys(ks).sort().map(function(k){return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+label(k)+(S.months[k]?'':' (ยังไม่มีข้อมูล)')+'</option>'}).join('');
@@ -261,7 +267,7 @@ body.mlock .badge{pointer-events:none}
     $('sIn').textContent=fmt(inc);$('sOut').textContent=fmt(exp);$('sCnt').textContent=d.tx.length;
     $('prog').style.width=Math.min(pct,100)+'%';
     $('next').innerHTML='ใช้ไป <strong>'+Math.round(pct)+'%</strong> ของเงินที่มี · คงเหลือ <strong>฿'+fmt(b)+'</strong>';
-    $('log').innerHTML=d.tx.length?d.tx.map(function(t,i){return '<li class="tx"><div>'+esc(t.n)+'</div><b class="'+t.k+'">'+(t.k==='in'?'+':'-')+'฿'+fmt(t.a)+'</b><button class="x adm-only lk" data-e="'+i+'" aria-label="แก้ไขรายการ">✎</button><button class="x adm-only lk" data-i="'+i+'" aria-label="ลบรายการ">×</button></li>'}).join(''):'<li class="empty">ยังไม่มีรายการ</li>';
+    $('log').innerHTML=d.tx.length?d.tx.map(function(t,i){return '<li class="tx"><div>'+esc(t.n)+(t.adv?'<small>รับล่วงหน้า · ไม่นับในยอดปีนี้ (ใช้ปีถัดไป)</small>':'')+'</div><b class="'+(t.adv?'adv':t.k)+'">'+(t.k==='in'?'+':'-')+'฿'+fmt(t.a)+'</b><button class="x adm-only lk" data-e="'+i+'" aria-label="แก้ไขรายการ">✎</button><button class="x adm-only lk" data-i="'+i+'" aria-label="ลบรายการ">×</button></li>'}).join(''):'<li class="empty">ยังไม่มีรายการ</li>';
     var no=d.mem.filter(function(m){return !m.ok});
     $('memSum').textContent='จ่ายแล้ว '+(d.mem.length-no.length)+'/'+d.mem.length+' คน';
     $('late').textContent=no.length?'ยังไม่จ่าย '+no.length+' คน: '+no.map(function(m){return m.n}).join(', '):'';
@@ -274,7 +280,7 @@ body.mlock .badge{pointer-events:none}
   $('mNow').onclick=function(){cur=def();browsed=false;if(ensure(cur))save();render()};
   $('seg').addEventListener('click',function(e){var t=e.target.getAttribute('data-t');if(!t)return;type=t;[].forEach.call($('seg').children,function(b){b.classList.toggle('on',b.getAttribute('data-t')===t)})});
   $('add').onclick=function(){if(guardLock())return;var a=Number($('amt').value);if(!(a>0)){$('amt').focus();return}
-    D().tx.push({k:type,a:a,n:$('note').value.trim()||(type==='in'?'รายรับ':'รายจ่าย'),t:Date.now()});save();$('amt').value='';$('note').value='';render();$('amt').focus()};
+    var nt={k:type,a:a,n:$('note').value.trim()||(type==='in'?'รายรับ':'รายจ่าย'),t:Date.now()};if(type==='in'&&$('advSel').value==='1')nt.adv=true;D().tx.push(nt);save();$('amt').value='';$('note').value='';$('advSel').value='0';render();$('amt').focus()};
   function normalizeDigits(s){return String(s).replace(/[๐-๙]/g,function(c){return '๐๑๒๓๔๕๖๗๘๙'.indexOf(c)})}
   function extractTransactions(text){
     var ignored=/ยอดคงเหลือ|รวมรายรับ|รวมรายจ่าย|ใช้ไป|รายการรับ.?จ่าย|จำนวนเงิน|บาท\s*\)|จ่ายแล้ว|จ่ายถึง|ยังไม่จ่าย/i,carry=/ยก\s*ยอด|ยอด\s*ยกมา|ยกมา/;
@@ -434,7 +440,7 @@ body.mlock .badge{pointer-events:none}
     function cell(v){var s=String(v==null?'':v),c=s.charAt(0);if(c==='='||c==='+'||c==='-'||c==='@'||c==='\t'||c==='\r')s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
     var rows=[['เดือน','ประเภท','จำนวนเงิน (บาท)','รายละเอียด','วันเวลาบันทึก']];
     Object.keys(S.months||{}).sort().forEach(function(k){
-      var d=S.months[k];(d.tx||[]).forEach(function(t){rows.push([label(k),t.k==='in'?'รายรับ':'รายจ่าย',Number(t.a)||0,t.n||'',t.t?new Date(t.t).toISOString():''])});
+      var d=S.months[k];(d.tx||[]).forEach(function(t){rows.push([label(k),(t.adv?'รับล่วงหน้า(ปีถัดไป)':(t.k==='in'?'รายรับ':'รายจ่าย')),Number(t.a)||0,t.n||'',t.t?new Date(t.t).toISOString():''])});
     });
     var csv=String.fromCharCode(65279)+rows.map(function(r){return r.map(cell).join(',')}).join(String.fromCharCode(13,10));downloadFile('fund-transactions-'+stamp()+'.csv',csv,'text/csv;charset=utf-8');
   };
