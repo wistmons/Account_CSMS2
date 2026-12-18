@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ฃ<!DOCTYPE html>
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -100,6 +100,8 @@ body.mlock .badge{pointer-events:none}
 .sbox.y70{border-color:var(--cyan)}
 .sbox.y70 b{color:var(--cyan)}
 .splitnote{color:var(--mute);font-size:12px;margin-top:6px}
+.sum70{color:var(--cyan);font-weight:700;padding:10px 0}
+#log70 .adv{font-weight:700}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -122,8 +124,13 @@ body.mlock .badge{pointer-events:none}
   <div class="bar"><div id="prog" style="width:0"></div></div>
   <div class="next" id="next"></div>
 
-  <h2>รายการรับ-จ่าย</h2>
+  <h2 id="h69">รายการรับ-จ่าย</h2>
   <ul id="log"></ul>
+  <div id="sec70" hidden>
+    <h2 id="h70" style="color:var(--cyan)">รายรับของปี 70 (รับล่วงหน้า)</h2>
+    <ul id="log70"></ul>
+    <div class="sum70" id="sum70"></div>
+  </div>
 
   <h2 class="adm-only lk">บันทึกรายการ</h2>
   <div class="panel adm-only lk">
@@ -206,7 +213,8 @@ body.mlock .badge{pointer-events:none}
     }
     return base;
   }
-  function migrate(){var n=S.months&&S.months['2569-11'];if(n&&n.locked===undefined)n.locked=true}
+  function migrate(){var n=S.months&&S.months['2569-11'];if(n&&n.locked===undefined)n.locked=true;
+    Object.keys(S.months||{}).forEach(function(k){var nx=String(+k.slice(0,4)+1).slice(2),re=new RegExp('ยอด\\s*ปี\\s*'+nx);((S.months[k]||{}).tx||[]).forEach(function(t){if(t&&t.k==='in'&&t.adv===undefined&&re.test(String(t.n)))t.adv=true})})}
   var $=function(i){return document.getElementById(i)};
   var fmt=function(n){return n.toLocaleString('th-TH',{maximumFractionDigits:2})};
   var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
@@ -278,10 +286,16 @@ body.mlock .badge{pointer-events:none}
     var mk=Object.keys(S.months).sort(),ix=mk.indexOf(cur);$('mPrev').disabled=ix<=0;$('mNext').disabled=ix<0||ix>=mk.length-1;$('mNow').hidden=cur===def();
     $('balN').textContent=(b<0?'-':'')+fmt(Math.abs(b));
     $('bal').className='total'+(b<0?' neg':'');
-    $('sIn').textContent=fmt(inc);$('sOut').textContent=fmt(exp);$('sCnt').textContent=d.tx.length;
+    $('sIn').textContent=fmt(inc);$('sOut').textContent=fmt(exp);$('sCnt').textContent=d.tx.filter(function(t){return !t.adv}).length;
     $('prog').style.width=Math.min(pct,100)+'%';
     $('next').innerHTML='ใช้ไป <strong>'+Math.round(pct)+'%</strong> ของเงินที่มี · คงเหลือ <strong>฿'+fmt(b)+'</strong>';
-    $('log').innerHTML=d.tx.length?d.tx.map(function(t,i){return '<li class="tx"><div>'+esc(t.n)+(t.adv?'<small>รับล่วงหน้า · ไม่นับในยอดปีนี้ (ใช้ปีถัดไป)</small>':'')+'</div><b class="'+(t.adv?'adv':t.k)+'">'+(t.k==='in'?'+':'-')+'฿'+fmt(t.a)+'</b><button class="x adm-only lk" data-e="'+i+'" aria-label="แก้ไขรายการ">✎</button><button class="x adm-only lk" data-i="'+i+'" aria-label="ลบรายการ">×</button></li>'}).join(''):'<li class="empty">ยังไม่มีรายการ</li>';
+    function rowHtml(t,i){return '<li class="tx"><div>'+esc(t.n)+'</div><b class="'+(t.adv?'adv':t.k)+'">'+(t.k==='in'?'+':'-')+'฿'+fmt(t.a)+'</b><button class="x adm-only lk" data-e="'+i+'" aria-label="แก้ไขรายการ">✎</button><button class="x adm-only lk" data-i="'+i+'" aria-label="ลบรายการ">×</button></li>'}
+    var l69='',l70='';d.tx.forEach(function(t,i){if(t.adv)l70+=rowHtml(t,i);else l69+=rowHtml(t,i)});
+    $('log').innerHTML=l69||'<li class="empty">ยังไม่มีรายการ</li>';
+    $('log70').innerHTML=l70;$('sec70').hidden=!l70;
+    $('h69').textContent=l70?'รายการรับ-จ่าย ปี '+yA:'รายการรับ-จ่าย';
+    $('h70').textContent='รายรับของปี '+yB+' (รับล่วงหน้า · แยกจากปี '+yA+')';
+    $('sum70').textContent=adv>0?'รวมรายรับปี '+yB+' ฿'+fmt(adv):'';
     var no=d.mem.filter(function(m){return !m.ok});
     $('memSum').textContent='จ่ายแล้ว '+(d.mem.length-no.length)+'/'+d.mem.length+' คน';
     $('late').textContent=no.length?'ยังไม่จ่าย '+no.length+' คน: '+no.map(function(m){return m.n}).join(', '):'';
@@ -361,7 +375,7 @@ body.mlock .badge{pointer-events:none}
     var result=save();if(result&&typeof result.then==='function')result.then(finish);else finish(result);
   };
   $('ocrRows').addEventListener('input',function(e){var row=e.target.closest('[data-ocr-row]');if(!row)return;var i=Number(row.getAttribute('data-ocr-row'));if(!pendingOcr[i])return;if(e.target.hasAttribute('data-ocr-name'))pendingOcr[i].n=e.target.value;else if(e.target.hasAttribute('data-ocr-amount'))pendingOcr[i].a=e.target.value;else if(e.target.hasAttribute('data-ocr-type'))pendingOcr[i].k=e.target.value});
-  $('log').addEventListener('click',function(e){var el=e.target.closest('button');if(!el)return;if(guardLock())return;var i=el.getAttribute('data-i'),ed=el.getAttribute('data-e');if(ed!==null)editTx(+ed);else if(i!==null)ask('ลบรายการนี้?',function(){D().tx.splice(+i,1);save();render()},'ลบ')});
+  var logClick=function(e){var el=e.target.closest('button');if(!el)return;if(guardLock())return;var i=el.getAttribute('data-i'),ed=el.getAttribute('data-e');if(ed!==null)editTx(+ed);else if(i!==null)ask('ลบรายการนี้?',function(){D().tx.splice(+i,1);save();render()},'ลบ')};$('log').addEventListener('click',logClick);$('log70').addEventListener('click',logClick);
   $('mem').addEventListener('click',function(e){if(guardLock())return;var c=e.target.getAttribute('data-c'),m=e.target.getAttribute('data-m'),me=e.target.getAttribute('data-me'),d=D();
     if(c!==null){d.mem[+c].ok=!d.mem[+c].ok;save();render()}
     else if(me!==null){editMem(+me)}
@@ -480,7 +494,7 @@ body.mlock .badge{pointer-events:none}
         if(s.exists){var d=s.data();if(d&&d.months){S=d;render()}}
         $('sync').textContent=CAN?'ข้อมูลกลาง · คุณแก้ไขได้':'ข้อมูลกลาง · ดูอย่างเดียว';
       },function(){$('sync').textContent='เชื่อมต่อข้อมูลกลางไม่ได้ กำลังแสดงข้อมูลตั้งต้น'});
-    }catch(e){CAN=true;try{var r=localStorage.getItem('fund-local-v1'),o=null;if(r){o=JSON.parse(r);if(!o||!o.months)o=null}if(EMBED||o){S=mergeEmbed(o);migrate();cur=def()}}catch(x){}$('lock').style.display='';render();$('sync').textContent='โหมดเครื่องนี้ · ข้อมูลเก็บในเบราว์เซอร์นี้เท่านั้น'}
+    }catch(e){CAN=true;try{var r=localStorage.getItem('fund-local-v1'),o=null;if(r){o=JSON.parse(r);if(!o||!o.months)o=null}if(EMBED||o){S=mergeEmbed(o);migrate();cur=def()}}catch(x){}migrate();cur=def();$('lock').style.display='';render();$('sync').textContent='โหมดเครื่องนี้ · ข้อมูลเก็บในเบราว์เซอร์นี้เท่านั้น'}
   })();
 })();
 </script>
